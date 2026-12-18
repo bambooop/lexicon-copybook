@@ -8,10 +8,12 @@ import { useWakeLock } from './hooks/useWakeLock';
 import { HeaderBar } from './components/HeaderBar';
 import { WordIndexRail, type KindFilter, type StatusFilter } from './components/WordIndexRail';
 import { PaperDesk } from './components/PaperDesk';
+import { CopyTableView } from './components/CopyTableView';
 import { DictationStudio } from './components/DictationStudio';
 import { PrintCopybook } from './components/PrintCopybook';
 import { ScheduleModal } from './components/ScheduleModal';
 import { FilteredPoolModal } from './components/FilteredPoolModal';
+import { ResetConfirmModal, type ResetScope } from './components/ResetConfirmModal';
 
 const REST_INTERVAL_SEC = 50 * 60; // 每专注 50 分钟提醒护手微休
 
@@ -33,7 +35,11 @@ export function App() {
     importStateJson,
   } = useStudyStore();
 
-  const [activeView, setActiveView] = useState<AppView>('paper');
+  const [activeView, setActiveView] = useState<AppView>(() => {
+    if (typeof window === 'undefined') return 'paper';
+    const v = new URLSearchParams(window.location.search).get('view');
+    return v === 'table' || v === 'dictation' || v === 'print' ? v : 'paper';
+  });
   const [activeTier, setActiveTier] = useState<20 | 5 | 1>(20);
   const [unitFilter, setUnitFilter] = useState<number | 'all'>('all');
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
@@ -44,6 +50,11 @@ export function App() {
   const [wakeLockWanted, setWakeLockWanted] = useState(true);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [poolOpen, setPoolOpen] = useState(false);
+  const [resetModalState, setResetModalState] = useState<{ open: boolean; scope: ResetScope }>({
+    open: false,
+    scope: 'progress',
+  });
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
 
   const wakeLock = useWakeLock(wakeLockWanted && activeView === 'paper');
@@ -148,6 +159,30 @@ export function App() {
     setTimerRunning((running) => (running ? running : true));
   }, []);
 
+  const handleConfirmReset = useCallback(
+    (scope: ResetScope) => {
+      setTimerRunning(false);
+      if (scope === 'all') {
+        resetAll();
+        setToastMsg('已彻底恢复出厂默认分级、进度与设置');
+      } else {
+        resetProgressOnly();
+        setToastMsg('已清零全部抄写遍数、错词本与 3 小时倒计时');
+      }
+      setUnitFilter('all');
+      setStatusFilter('all');
+      setKindFilter('all');
+      setSearchQuery('');
+    },
+    [resetAll, resetProgressOnly]
+  );
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = window.setTimeout(() => setToastMsg(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [toastMsg]);
+
   return (
     <div className="app-shell">
       <HeaderBar
@@ -162,6 +197,7 @@ export function App() {
         timerRunning={timerRunning}
         onToggleTimer={() => setTimerRunning((r) => !r)}
         onOpenSchedule={() => setScheduleOpen(true)}
+        onOpenReset={() => setResetModalState({ open: true, scope: 'progress' })}
         onOpenMobileRail={() => setMobileRailOpen(true)}
       />
 
@@ -242,6 +278,36 @@ export function App() {
         </main>
       )}
 
+      {activeView === 'table' && (
+        <CopyTableView
+          entries={VOCAB_ENTRIES}
+          activeTier={activeTier}
+          onChangeActiveTier={setActiveTier}
+          tierOverrides={state.tierOverrides}
+          progressById={state.progressById}
+          mistakesById={state.mistakesById}
+          speedPreset={state.speedPreset}
+          accent={state.accent}
+          soundEnabled={state.soundEnabled}
+          showSyllables={state.showSyllables}
+          showTraps={state.showTraps}
+          onToggleSetting={toggleSetting}
+          onSetWordProgress={setWordProgress}
+          onSetWordTier={setWordTier}
+          onOpenInPaperDesk={(id, tier) => {
+            setActiveTier(tier);
+            setUnitFilter('all');
+            setKindFilter('all');
+            setStatusFilter('all');
+            setSearchQuery('');
+            setSelectedId(id);
+            setActiveView('paper');
+          }}
+          onJumpToPrint={() => setActiveView('print')}
+          onEnsureTimerStarted={handleEnsureTimerStarted}
+        />
+      )}
+
       {activeView === 'dictation' && (
         <DictationStudio
           entries={VOCAB_ENTRIES}
@@ -270,9 +336,18 @@ export function App() {
         summary={summary}
         state={state}
         onChangeSpeed={setSpeedPreset}
-        onResetProgress={resetProgressOnly}
-        onResetAll={resetAll}
+        onRequestReset={(scope) => setResetModalState({ open: true, scope })}
         onImportJson={importStateJson}
+      />
+
+      <ResetConfirmModal
+        open={resetModalState.open}
+        initialScope={resetModalState.scope}
+        summary={summary}
+        elapsedSeconds={state.elapsedSeconds}
+        mistakeCount={Object.keys(state.mistakesById).length}
+        onClose={() => setResetModalState((prev) => ({ ...prev, open: false }))}
+        onConfirmReset={handleConfirmReset}
       />
 
       <FilteredPoolModal
@@ -281,6 +356,12 @@ export function App() {
         poolEntries={poolEntries}
         onRestoreEntry={(id, t) => setWordTier(id, t)}
       />
+
+      {toastMsg && (
+        <div className="editorial-toast no-print" role="status">
+          {toastMsg}
+        </div>
+      )}
     </div>
   );
 }

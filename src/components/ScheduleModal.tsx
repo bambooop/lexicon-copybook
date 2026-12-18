@@ -13,8 +13,7 @@ interface ScheduleModalProps {
   summary: BudgetSummary;
   state: StudyState;
   onChangeSpeed: (preset: SpeedPreset) => void;
-  onResetProgress: () => void;
-  onResetAll: () => void;
+  onRequestReset: (scope: 'progress' | 'all') => void;
   onImportJson: (raw: string) => boolean;
 }
 
@@ -24,8 +23,7 @@ export function ScheduleModal({
   summary,
   state,
   onChangeSpeed,
-  onResetProgress,
-  onResetAll,
+  onRequestReset,
   onImportJson,
 }: ScheduleModalProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -180,9 +178,8 @@ export function ScheduleModal({
               type="button"
               className="micro-toggle"
               onClick={() => {
-                if (window.confirm('确认清零所有已抄遍数和倒计时？（自定义调档会保留）')) {
-                  onResetProgress();
-                }
+                onClose();
+                onRequestReset('progress');
               }}
             >
               <RotateCcw size={13} />
@@ -192,9 +189,8 @@ export function ScheduleModal({
               type="button"
               className="micro-toggle"
               onClick={() => {
-                if (window.confirm('确认恢复全部出厂默认分级与设置？')) {
-                  onResetAll();
-                }
+                onClose();
+                onRequestReset('all');
               }}
             >
               恢复默认

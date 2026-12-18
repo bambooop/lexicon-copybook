@@ -1,4 +1,4 @@
-import { CalendarClock, Pause, Play, SlidersHorizontal } from 'lucide-react';
+import { CalendarClock, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { AppView, CopyTier, ThemeMode } from '../types/vocab';
 import { formatClock, TOTAL_BUDGET_MINUTES, type BudgetSummary } from '../utils/budgetEngine';
 
@@ -14,6 +14,7 @@ interface HeaderBarProps {
   timerRunning: boolean;
   onToggleTimer: () => void;
   onOpenSchedule: () => void;
+  onOpenReset: () => void;
   onOpenMobileRail: () => void;
 }
 
@@ -35,6 +36,7 @@ export function HeaderBar({
   timerRunning,
   onToggleTimer,
   onOpenSchedule,
+  onOpenReset,
   onOpenMobileRail,
 }: HeaderBarProps) {
   const budgetSeconds = TOTAL_BUDGET_MINUTES * 60;
@@ -43,7 +45,7 @@ export function HeaderBar({
   const handleTierClick = (tier: CopyTier) => {
     if (tier === 20 || tier === 5 || tier === 1) {
       onChangeTier(tier);
-      if (activeView !== 'paper') {
+      if (activeView !== 'paper' && activeView !== 'table') {
         onChangeView('paper');
       }
     }
@@ -74,7 +76,7 @@ export function HeaderBar({
       <nav className="header-tiers" aria-label="抄写档位切换">
         {TIER_META.map(({ tier, label }) => {
           const info = summary.tiers[tier];
-          const isActive = activeView === 'paper' && activeTier === tier;
+          const isActive = (activeView === 'paper' || activeView === 'table') && activeTier === tier;
           return (
             <button
               key={tier}
@@ -114,6 +116,16 @@ export function HeaderBar({
             <CalendarClock size={14} strokeWidth={1.6} />
             <span>排期</span>
           </button>
+
+          <button
+            type="button"
+            className="micro-toggle"
+            onClick={onOpenReset}
+            title="一键重置进度（含二次防误触验证）"
+          >
+            <RotateCcw size={13} strokeWidth={1.7} />
+            <span>重置</span>
+          </button>
         </div>
 
         <div className="mode-switch" role="tablist" aria-label="工作模式">
@@ -125,6 +137,15 @@ export function HeaderBar({
             onClick={() => onChangeView('paper')}
           >
             纸笔伴侣
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'table'}
+            className={`mode-btn ${activeView === 'table' ? 'active' : ''}`}
+            onClick={() => onChangeView('table')}
+          >
+            抄写大表
           </button>
           <button
             type="button"

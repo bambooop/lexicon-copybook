@@ -1,7 +1,7 @@
 export type CopyTier = 20 | 5 | 1 | 0; // 0 = 过滤池（默认不计入3小时预算，可随时捞回）
 export type EntryKind = 'word' | 'phrase';
 export type ThemeMode = 'paper' | 'nocturne' | 'bauhaus';
-export type AppView = 'paper' | 'dictation' | 'print';
+export type AppView = 'paper' | 'table' | 'dictation' | 'print';
 export type SpeedPreset = 'slow' | 'standard' | 'fast';
 export type AccentType = 'en-GB' | 'en-US';
 
