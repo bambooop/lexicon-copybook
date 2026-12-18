@@ -1,0 +1,137 @@
+/* ==========================================================================
+   LEXICON · 月考词帖 — Design Token System
+   三套高定非 AI 味主题：paper（默认瑞士纸本）/ nocturne（深夜书房）/ bauhaus（包豪斯黑白）
+   ========================================================================== */
+
+:root,
+[data-theme='paper'] {
+  --bg-page: #f6f3ec;
+  --bg-surface: #fbf9f4;
+  --bg-elevated: #ffffff;
+  --bg-muted: #efeae0;
+  --bg-hover: #eae3d5;
+
+  --ink-primary: #171614;
+  --ink-secondary: #534e46;
+  --ink-tertiary: #878075;
+
+  --border-hairline: #dad3c6;
+  --border-strong: #b9b09f;
+
+  --accent-primary: #b33a2b;
+  --accent-primary-hover: #962f22;
+  --accent-primary-soft: rgba(179, 58, 43, 0.09);
+  --accent-primary-ink: #fbf9f4;
+
+  --accent-tier5: #455648;
+  --accent-tier5-soft: rgba(69, 86, 72, 0.1);
+  --accent-tier1: #7b7469;
+
+  --unit-badge-bg: #454e45;
+  --unit-badge-ink: #f6f3ec;
+
+  --btn-solid-bg: #171614;
+  --btn-solid-ink: #fbf9f4;
+  --btn-solid-hover: #2d2b27;
+
+  --trap-underline: #b33a2b;
+  --success-ink: #385c42;
+  --success-soft: rgba(56, 92, 66, 0.11);
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+
+  --font-display: 'Newsreader', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --grain-opacity: 0.032;
+}
+
+[data-theme='nocturne'] {
+  --bg-page: #121311;
+  --bg-surface: #181a17;
+  --bg-elevated: #1f221e;
+  --bg-muted: #212420;
+  --bg-hover: #282c26;
+
+  --ink-primary: #ece7de;
+  --ink-secondary: #a8a298;
+  --ink-tertiary: #736f67;
+
+  --border-hairline: #2a2d28;
+  --border-strong: #434740;
+
+  --accent-primary: #c69d53;
+  --accent-primary-hover: #d4ad64;
+  --accent-primary-soft: rgba(198, 157, 83, 0.13);
+  --accent-primary-ink: #121311;
+
+  --accent-tier5: #849c87;
+  --accent-tier5-soft: rgba(132, 156, 135, 0.14);
+  --accent-tier1: #8c867c;
+
+  --unit-badge-bg: #292d27;
+  --unit-badge-ink: #c69d53;
+
+  --btn-solid-bg: #c69d53;
+  --btn-solid-ink: #121311;
+  --btn-solid-hover: #d8b26a;
+
+  --trap-underline: #c69d53;
+  --success-ink: #84b08c;
+  --success-soft: rgba(132, 176, 140, 0.14);
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+
+  --font-display: 'Newsreader', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --grain-opacity: 0.025;
+}
+
+[data-theme='bauhaus'] {
+  --bg-page: #f8f8f8;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-muted: #efefef;
+  --bg-hover: #e5e5e5;
+
+  --ink-primary: #0c0c0c;
+  --ink-secondary: #4a4a4a;
+  --ink-tertiary: #787878;
+
+  --border-hairline: #d4d4d4;
+  --border-strong: #0c0c0c;
+
+  --accent-primary: #0c0c0c;
+  --accent-primary-hover: #2b2b2b;
+  --accent-primary-soft: rgba(12, 12, 12, 0.07);
+  --accent-primary-ink: #ffffff;
+
+  --accent-tier5: #333333;
+  --accent-tier5-soft: rgba(12, 12, 12, 0.06);
+  --accent-tier1: #6e6e6e;
+
+  --unit-badge-bg: #0c0c0c;
+  --unit-badge-ink: #ffffff;
+
+  --btn-solid-bg: #0c0c0c;
+  --btn-solid-ink: #ffffff;
+  --btn-solid-hover: #2d2d2d;
+
+  --trap-underline: #0c0c0c;
+  --success-ink: #0c0c0c;
+  --success-soft: rgba(12, 12, 12, 0.08);
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+
+  --font-display: 'Inter', 'Helvetica Neue', 'PingFang SC', sans-serif;
+  --font-sans: 'Inter', 'Helvetica Neue', 'PingFang SC', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --grain-opacity: 0;
+}
