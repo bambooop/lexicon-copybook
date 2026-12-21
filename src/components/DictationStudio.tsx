@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Headphones, RotateCcw, Shuffle, Volume2 } from 'lucide-react';
+import { ArrowRight, Check, Headphones, Repeat, RotateCcw, Shuffle, Volume2 } from 'lucide-react';
 import type { AccentType, CopyTier, VocabEntry } from '../types/vocab';
 import { getEffectiveTier } from '../utils/budgetEngine';
-import { playTactileTick, speakEnglish } from '../utils/speechAndSound';
+import { playTactileTick, preloadEnglish, speakEnglish } from '../utils/speechAndSound';
 
 type TestScope = 'tier20' | 'completed' | 'mistakes' | 'allActive';
 type TestStyle = 'meaning' | 'audio';
@@ -107,11 +107,16 @@ export function DictationStudio({
   }, [scope, seed]);
 
   useEffect(() => {
-    if (current && style === 'audio') {
-      speakEnglish(current.term, accent);
+    if (current) {
+      preloadEnglish(current.term, accent);
+      const upcoming = pool[cursor + 1];
+      if (upcoming) preloadEnglish(upcoming.term, accent);
+      if (style === 'audio') {
+        speakEnglish(current.term, accent, { repeat: 2, pauseMs: 700, isAutoplay: true });
+      }
     }
     inputRef.current?.focus();
-  }, [accent, current, style]);
+  }, [accent, current, cursor, pool, style]);
 
   const handleCheck = (e: React.FormEvent) => {
     e.preventDefault();
@@ -253,21 +258,29 @@ export function DictationStudio({
                   <Headphones size={18} strokeWidth={1.6} />
                   <span>纯听写模拟：请听读音直接拼出完整英文（答完显示中文释义）</span>
                 </div>
-                <div style={{ display: 'flex', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     className="btn-accent"
-                    onClick={() => speakEnglish(current.term, accent, 0.88)}
+                    onClick={() => speakEnglish(current.term, accent, { repeat: 2, pauseMs: 700 })}
                   >
-                    <Volume2 size={15} />
-                    <span>重播正常语速</span>
+                    <Repeat size={15} />
+                    <span>课本连读 2 遍</span>
                   </button>
                   <button
                     type="button"
                     className="btn-outline"
-                    onClick={() => speakEnglish(current.term, accent, 0.68)}
+                    onClick={() => speakEnglish(current.term, accent, 1.0)}
                   >
-                    <span>慢速精听</span>
+                    <Volume2 size={15} />
+                    <span>单遍重播</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => speakEnglish(current.term, accent, 0.82)}
+                  >
+                    <span>慢速精听（不变调）</span>
                   </button>
                 </div>
               </div>

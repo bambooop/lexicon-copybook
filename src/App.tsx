@@ -247,6 +247,11 @@ export function App() {
 
           <PaperDesk
             entry={selectedEntry}
+            nextEntry={
+              selectedIndex >= 0 && selectedIndex + 1 < visibleEntries.length
+                ? visibleEntries[selectedIndex + 1]
+                : null
+            }
             tier={activeTier}
             doneCount={selectedEntry ? Math.min(activeTier, state.progressById[selectedEntry.id] ?? 0) : 0}
             mistakeCount={selectedEntry ? state.mistakesById[selectedEntry.id] ?? 0 : 0}

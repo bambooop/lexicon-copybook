@@ -8,6 +8,7 @@ import {
   EyeOff,
   Pause,
   Play,
+  Repeat,
   RotateCcw,
   Sun,
   Volume2,
@@ -19,10 +20,16 @@ import {
   estimateSingleCopySeconds,
   formatMinSec,
 } from '../utils/budgetEngine';
-import { playTactileTick, speakEnglish } from '../utils/speechAndSound';
+import {
+  playTactileTick,
+  preloadEnglish,
+  speakEnglish,
+  subscribeSpeechState,
+} from '../utils/speechAndSound';
 
 interface PaperDeskProps {
   entry: VocabEntry | null;
+  nextEntry?: VocabEntry | null;
   tier: 20 | 5 | 1;
   doneCount: number;
   mistakeCount: number;
@@ -120,6 +127,7 @@ function buildBlindSlots(term: string): string {
 
 export function PaperDesk({
   entry,
+  nextEntry,
   tier,
   doneCount,
   mistakeCount,
@@ -148,9 +156,22 @@ export function PaperDesk({
   const [manualHide, setManualHide] = useState(false);
   const [autoPaceOn, setAutoPaceOn] = useState(false);
   const [paceProgress, setPaceProgress] = useState(0); // 0..100
+  const [isSpeakingCurrent, setIsSpeakingCurrent] = useState(false);
 
   const autoPaceRef = useRef(autoPaceOn);
   autoPaceRef.current = autoPaceOn;
+
+  useEffect(() => {
+    return subscribeSpeechState((s) => {
+      setIsSpeakingCurrent(Boolean(entry && s.playing && s.term === entry.term));
+    });
+  }, [entry]);
+
+  // 预加载当前词与下一词官方音频，点读零延迟
+  useEffect(() => {
+    if (entry) preloadEnglish(entry.term, accent);
+    if (nextEntry) preloadEnglish(nextEntry.term, accent);
+  }, [accent, entry, nextEntry]);
 
   // Reset transient peek / pace progress when switching words
   useEffect(() => {
@@ -158,7 +179,7 @@ export function PaperDesk({
     setManualHide(false);
     setPaceProgress(0);
     if (entry && autoSpeakOnAdvance) {
-      speakEnglish(entry.term, accent);
+      speakEnglish(entry.term, accent, { isAutoplay: true });
     }
   }, [entry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -231,7 +252,7 @@ export function PaperDesk({
           playTactileTick('stamp', soundEnabled);
           // 每隔 2 遍或刚进入遮罩默写区时轻声播报一次，帮助听音写形
           if (nextVal % 2 === 0 || nextVal === blindThreshold) {
-            speakEnglish(entry.term, accent);
+            speakEnglish(entry.term, accent, { isAutoplay: true });
           }
         }
       }
@@ -470,17 +491,38 @@ export function PaperDesk({
 
           <button
             type="button"
-            className="audio-btn"
+            className={`audio-btn ${isSpeakingCurrent ? 'accent-active' : ''}`}
             onClick={() => speakEnglish(entry.term, accent)}
+            title="播放英语书标准词典真人发音 (快捷键 R)"
           >
             <Volume2 size={15} strokeWidth={1.7} />
-            <span>{accent === 'en-GB' ? '英音朗读' : '美音朗读'}</span>
+            <span>
+              {isSpeakingCurrent
+                ? '正在朗读…'
+                : accent === 'en-GB'
+                ? '英音标准读'
+                : '美音标准读'}
+            </span>
           </button>
 
           <button
             type="button"
             className="micro-toggle"
-            onClick={() => onChangeAccent(accent === 'en-GB' ? 'en-US' : 'en-GB')}
+            onClick={() => speakEnglish(entry.term, accent, { repeat: 2, pauseMs: 650 })}
+            title="模拟英语课本磁带：标准语速自然停顿连读 2 遍"
+          >
+            <Repeat size={12} strokeWidth={1.7} />
+            <span>课本连读×2</span>
+          </button>
+
+          <button
+            type="button"
+            className="micro-toggle"
+            onClick={() => {
+              const nextAccent = accent === 'en-GB' ? 'en-US' : 'en-GB';
+              onChangeAccent(nextAccent);
+              speakEnglish(entry.term, nextAccent);
+            }}
           >
             切{accent === 'en-GB' ? '美音' : '英音'}
           </button>
