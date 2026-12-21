@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Coffee } from 'lucide-react';
 import { VOCAB_ENTRIES } from './data/vocabUnits1to7';
 import type { AppView, CopyTier } from './types/vocab';
@@ -9,6 +9,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { WordIndexRail, type KindFilter, type StatusFilter } from './components/WordIndexRail';
 import { PaperDesk } from './components/PaperDesk';
 import { CopyTableView } from './components/CopyTableView';
+import { ShadowingStudio } from './components/ShadowingStudio';
 import { DictationStudio } from './components/DictationStudio';
 import { PrintCopybook } from './components/PrintCopybook';
 import { ScheduleModal } from './components/ScheduleModal';
@@ -23,6 +24,9 @@ export function App() {
     setTheme,
     setSpeedPreset,
     setAccent,
+    setLastView,
+    setLastTier,
+    setLastSelectedForTier,
     toggleSetting,
     setWordProgress,
     setWordTier,
@@ -35,17 +39,51 @@ export function App() {
     importStateJson,
   } = useStudyStore();
 
-  const [activeView, setActiveView] = useState<AppView>(() => {
-    if (typeof window === 'undefined') return 'paper';
+  // 断点记忆：URL 参数优先，否则恢复上次离开时的页面、档位和当前词，绝不中途跳回首页
+  const [activeView, setActiveViewState] = useState<AppView>(() => {
+    if (typeof window === 'undefined') return state.lastView;
     const v = new URLSearchParams(window.location.search).get('view');
-    return v === 'table' || v === 'dictation' || v === 'print' ? v : 'paper';
+    if (v === 'table' || v === 'shadowing' || v === 'dictation' || v === 'print' || v === 'paper') {
+      return v;
+    }
+    return state.lastView;
   });
-  const [activeTier, setActiveTier] = useState<20 | 5 | 1>(20);
+  const [activeTier, setActiveTierState] = useState<20 | 5 | 1>(() => state.lastTier);
   const [unitFilter, setUnitFilter] = useState<number | 'all'>('all');
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedIdState] = useState<string | null>(
+    () => state.lastSelectedByTier[state.lastTier] ?? null
+  );
+  const lastKnownIndexRef = useRef<number>(0);
+
+  const setActiveView = useCallback(
+    (v: AppView) => {
+      setActiveViewState(v);
+      setLastView(v);
+    },
+    [setLastView]
+  );
+
+  const setActiveTier = useCallback(
+    (t: 20 | 5 | 1) => {
+      setActiveTierState(t);
+      setLastTier(t);
+      const savedId = state.lastSelectedByTier[t] ?? null;
+      setSelectedIdState(savedId);
+    },
+    [setLastTier, state.lastSelectedByTier]
+  );
+
+  const setSelectedId = useCallback(
+    (id: string | null) => {
+      setSelectedIdState(id);
+      setLastSelectedForTier(activeTier, id);
+    },
+    [activeTier, setLastSelectedForTier]
+  );
+
   const [timerRunning, setTimerRunning] = useState(false);
   const [wakeLockWanted, setWakeLockWanted] = useState(true);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -57,7 +95,9 @@ export function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
 
-  const wakeLock = useWakeLock(wakeLockWanted && activeView === 'paper');
+  const wakeLock = useWakeLock(
+    wakeLockWanted && (activeView === 'paper' || activeView === 'shadowing')
+  );
 
   // 3-hour study timer
   useEffect(() => {
@@ -118,19 +158,37 @@ export function App() {
     [state.tierOverrides]
   );
 
-  // Keep selectedId synced to visible list
+  // Keep selectedId synced to visible list without ever jumping back to word #1 unexpectedly
   useEffect(() => {
     if (visibleEntries.length === 0) {
-      setSelectedId(null);
+      if (selectedId !== null) setSelectedIdState(null);
       return;
     }
-    if (!selectedId || !visibleEntries.some((e) => e.id === selectedId)) {
-      const firstUnfinished = visibleEntries.find(
-        (e) => (state.progressById[e.id] ?? 0) < activeTier
-      );
-      setSelectedId((firstUnfinished ?? visibleEntries[0]).id);
+    const existingIdx = selectedId ? visibleEntries.findIndex((e) => e.id === selectedId) : -1;
+    if (existingIdx >= 0) {
+      lastKnownIndexRef.current = existingIdx;
+      return;
     }
-  }, [activeTier, selectedId, state.progressById, visibleEntries]);
+
+    // 优先恢复该档位保存的断点词；若是「待抄」筛掉刚抄完的词，平滑落位到紧接着的下一词
+    const savedId = state.lastSelectedByTier[activeTier];
+    const savedEntry = savedId ? visibleEntries.find((e) => e.id === savedId) : undefined;
+    if (savedEntry) {
+      setSelectedIdState(savedEntry.id);
+      return;
+    }
+
+    if (selectedId && lastKnownIndexRef.current > 0) {
+      const clampedIdx = Math.min(lastKnownIndexRef.current, visibleEntries.length - 1);
+      setSelectedId(visibleEntries[clampedIdx].id);
+      return;
+    }
+
+    const firstUnfinished = visibleEntries.find(
+      (e) => (state.progressById[e.id] ?? 0) < activeTier
+    );
+    setSelectedId((firstUnfinished ?? visibleEntries[0]).id);
+  }, [activeTier, selectedId, setSelectedId, state.lastSelectedByTier, state.progressById, visibleEntries]);
 
   const selectedIndex = visibleEntries.findIndex((e) => e.id === selectedId);
   const selectedEntry = selectedIndex >= 0 ? visibleEntries[selectedIndex] : null;
@@ -277,10 +335,29 @@ export function App() {
             onChangeTier={handleChangeEntryTier}
             onPrev={handlePrev}
             onNext={handleNext}
+            onJumpToShadowing={() => setActiveView('shadowing')}
             onJumpToDictation={() => setActiveView('dictation')}
             onEnsureTimerStarted={handleEnsureTimerStarted}
           />
         </main>
+      )}
+
+      {activeView === 'shadowing' && (
+        <ShadowingStudio
+          entries={VOCAB_ENTRIES}
+          tierOverrides={state.tierOverrides}
+          progressById={state.progressById}
+          mistakesById={state.mistakesById}
+          accent={state.accent}
+          soundEnabled={state.soundEnabled}
+          showSyllables={state.showSyllables}
+          showTraps={state.showTraps}
+          wakeLockActive={wakeLock.active}
+          wakeLockSupported={wakeLock.supported}
+          onToggleWakeLock={() => setWakeLockWanted((w) => !w)}
+          onChangeAccent={setAccent}
+          onToggleSetting={toggleSetting}
+        />
       )}
 
       {activeView === 'table' && (

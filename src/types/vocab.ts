@@ -1,9 +1,10 @@
 export type CopyTier = 20 | 5 | 1 | 0; // 0 = 过滤池（默认不计入3小时预算，可随时捞回）
 export type EntryKind = 'word' | 'phrase';
 export type ThemeMode = 'paper' | 'nocturne' | 'bauhaus';
-export type AppView = 'paper' | 'table' | 'dictation' | 'print';
+export type AppView = 'paper' | 'table' | 'shadowing' | 'dictation' | 'print';
 export type SpeedPreset = 'slow' | 'standard' | 'fast';
 export type AccentType = 'en-GB' | 'en-US';
+export type VoiceGender = 'female' | 'male';
 
 export interface VocabEntry {
   id: string;
@@ -37,4 +38,8 @@ export interface StudyState {
   mistakesById: Record<string, number>; // 听写/自测错误次数
   elapsedSeconds: number; // 累计已学习秒数
   lastRestReminderAt: number; // 上次护手微休提醒时的秒数
+  // 断点记忆：防止手机后台重载或刷新后跳回默认档位/第一词
+  lastView: AppView;
+  lastTier: 20 | 5 | 1;
+  lastSelectedByTier: Partial<Record<20 | 5 | 1, string>>;
 }

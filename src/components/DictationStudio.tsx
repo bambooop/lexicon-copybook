@@ -108,11 +108,17 @@ export function DictationStudio({
 
   useEffect(() => {
     if (current) {
-      preloadEnglish(current.term, accent);
+      preloadEnglish({ id: current.id, term: current.term }, accent, true);
       const upcoming = pool[cursor + 1];
-      if (upcoming) preloadEnglish(upcoming.term, accent);
+      if (upcoming) preloadEnglish({ id: upcoming.id, term: upcoming.term }, accent, true);
       if (style === 'audio') {
-        speakEnglish(current.term, accent, { repeat: 2, pauseMs: 700, isAutoplay: true });
+        speakEnglish({ id: current.id, term: current.term }, accent, {
+          repeat: 2,
+          firstGender: 'female',
+          secondGender: 'male',
+          pauseMs: 650,
+          isAutoplay: true,
+        });
       }
     }
     inputRef.current?.focus();
@@ -245,10 +251,17 @@ export function DictationStudio({
                   <button
                     type="button"
                     className="audio-btn"
-                    onClick={() => speakEnglish(current.term, accent)}
+                    onClick={() =>
+                      speakEnglish({ id: current.id, term: current.term }, accent, {
+                        repeat: 2,
+                        firstGender: 'female',
+                        secondGender: 'male',
+                        pauseMs: 550,
+                      })
+                    }
                   >
                     <Volume2 size={15} />
-                    <span>听读音提示</span>
+                    <span>听读音提示（女+男）</span>
                   </button>
                 </div>
               </>
@@ -262,23 +275,44 @@ export function DictationStudio({
                   <button
                     type="button"
                     className="btn-accent"
-                    onClick={() => speakEnglish(current.term, accent, { repeat: 2, pauseMs: 700 })}
+                    onClick={() =>
+                      speakEnglish({ id: current.id, term: current.term }, accent, {
+                        repeat: 2,
+                        firstGender: 'female',
+                        secondGender: 'male',
+                        pauseMs: 650,
+                      })
+                    }
                   >
                     <Repeat size={15} />
-                    <span>课本连读 2 遍</span>
+                    <span>课本连读 2 遍（女+男）</span>
                   </button>
                   <button
                     type="button"
                     className="btn-outline"
-                    onClick={() => speakEnglish(current.term, accent, 1.0)}
+                    onClick={() =>
+                      speakEnglish({ id: current.id, term: current.term }, accent, {
+                        repeat: 1,
+                        firstGender: 'male',
+                        rate: 1.0,
+                      })
+                    }
                   >
                     <Volume2 size={15} />
-                    <span>单遍重播</span>
+                    <span>男声单遍重播</span>
                   </button>
                   <button
                     type="button"
                     className="btn-outline"
-                    onClick={() => speakEnglish(current.term, accent, 0.82)}
+                    onClick={() =>
+                      speakEnglish({ id: current.id, term: current.term }, accent, {
+                        repeat: 2,
+                        firstGender: 'female',
+                        secondGender: 'male',
+                        pauseMs: 700,
+                        rate: 0.84,
+                      })
+                    }
                   >
                     <span>慢速精听（不变调）</span>
                   </button>

@@ -461,9 +461,16 @@ export function CopyTableView({
                           <button
                             type="button"
                             className="ledger-icon-btn"
-                            onClick={() => speakEnglish(entry.term, accent)}
-                            title="朗读发音"
-                            aria-label={`朗读 ${entry.term}`}
+                            onClick={() =>
+                              speakEnglish({ id: entry.id, term: entry.term }, accent, {
+                                repeat: 2,
+                                firstGender: 'female',
+                                secondGender: 'male',
+                                pauseMs: 520,
+                              })
+                            }
+                            title="课本连读两遍（女声 + 男声）"
+                            aria-label={`课本连读 ${entry.term}`}
                           >
                             <Volume2 size={14} strokeWidth={1.7} />
                           </button>

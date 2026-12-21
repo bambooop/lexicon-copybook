@@ -1439,6 +1439,107 @@ button:disabled {
   width: 96px;
 }
 
+/* ======================== Official Textbook Shadowing Studio ======================== */
+
+.shadow-config-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 28px;
+  border-bottom: 1px solid var(--border-hairline);
+  background-color: var(--bg-page);
+}
+
+.shadow-cfg-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.shadow-phase-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.shadow-phase-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-page);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.shadow-phase-card.active {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+}
+
+.shadow-phase-card.active.male {
+  border-color: var(--accent-tier5);
+  background-color: var(--accent-tier5-soft);
+}
+
+.shadow-phase-card.active.gap {
+  border-color: var(--border-strong);
+  background-color: var(--bg-muted);
+}
+
+.shadow-phase-num {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-tertiary);
+}
+
+.shadow-phase-card.active .shadow-phase-num {
+  color: var(--accent-primary);
+}
+
+.shadow-phase-card.active.male .shadow-phase-num {
+  color: var(--accent-tier5);
+}
+
+.shadow-phase-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.shadow-phase-sub {
+  font-size: 11.5px;
+  color: var(--ink-tertiary);
+}
+
+.shadow-gap-track {
+  width: 100%;
+  height: 4px;
+  margin-top: 6px;
+  background-color: var(--border-hairline);
+  overflow: hidden;
+}
+
+.shadow-gap-fill {
+  height: 100%;
+  background-color: var(--accent-primary);
+  transition: width 0.06s linear;
+}
+
+.shadow-mic-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
 /* ======================== Dictation & Spelling Studio ======================== */
 
 .dictation-shell {
@@ -1988,13 +2089,13 @@ button:disabled {
     order: 3;
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
   }
 
   .mode-btn {
     text-align: center;
-    padding: 7px 4px;
-    font-size: 12px;
+    padding: 7px 2px;
+    font-size: 11.5px;
   }
 
   .header-tiers {
@@ -2169,6 +2270,29 @@ button:disabled {
 
   .mini-cell-5 {
     width: 100%;
+  }
+
+  .shadow-config-bar {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .shadow-phase-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .shadow-phase-card {
+    padding: 8px 8px;
+    gap: 6px;
+  }
+
+  .shadow-phase-title {
+    font-size: 11.5px;
+  }
+
+  .shadow-phase-sub {
+    display: none;
   }
 }
 

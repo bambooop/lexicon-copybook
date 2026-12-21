@@ -150,6 +150,15 @@ export function HeaderBar({
           <button
             type="button"
             role="tab"
+            aria-selected={activeView === 'shadowing'}
+            className={`mode-btn ${activeView === 'shadowing' ? 'active' : ''}`}
+            onClick={() => onChangeView('shadowing')}
+          >
+            课本跟读
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeView === 'dictation'}
             className={`mode-btn ${activeView === 'dictation' ? 'active' : ''}`}
             onClick={() => onChangeView('dictation')}

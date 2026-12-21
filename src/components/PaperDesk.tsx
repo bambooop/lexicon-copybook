@@ -53,6 +53,7 @@ interface PaperDeskProps {
   onChangeTier: (newTier: CopyTier) => void;
   onPrev: () => void;
   onNext: () => void;
+  onJumpToShadowing: () => void;
   onJumpToDictation: () => void;
   onEnsureTimerStarted: () => void;
 }
@@ -149,6 +150,7 @@ export function PaperDesk({
   onChangeTier,
   onPrev,
   onNext,
+  onJumpToShadowing,
   onJumpToDictation,
   onEnsureTimerStarted,
 }: PaperDeskProps) {
@@ -156,21 +158,25 @@ export function PaperDesk({
   const [manualHide, setManualHide] = useState(false);
   const [autoPaceOn, setAutoPaceOn] = useState(false);
   const [paceProgress, setPaceProgress] = useState(0); // 0..100
-  const [isSpeakingCurrent, setIsSpeakingCurrent] = useState(false);
+  const [speakingPass, setSpeakingPass] = useState<null | { gender: 'female' | 'male'; pass: 1 | 2 }>(null);
 
   const autoPaceRef = useRef(autoPaceOn);
   autoPaceRef.current = autoPaceOn;
 
   useEffect(() => {
     return subscribeSpeechState((s) => {
-      setIsSpeakingCurrent(Boolean(entry && s.playing && s.term === entry.term));
+      if (entry && s.playing && s.term === entry.term && s.gender && s.pass) {
+        setSpeakingPass({ gender: s.gender, pass: s.pass });
+      } else {
+        setSpeakingPass(null);
+      }
     });
   }, [entry]);
 
-  // 预加载当前词与下一词官方音频，点读零延迟
+  // 预加载当前词与下一词官方双声带（女声+男声）音频，点读零延迟
   useEffect(() => {
-    if (entry) preloadEnglish(entry.term, accent);
-    if (nextEntry) preloadEnglish(nextEntry.term, accent);
+    if (entry) preloadEnglish({ id: entry.id, term: entry.term }, accent, true);
+    if (nextEntry) preloadEnglish({ id: nextEntry.id, term: nextEntry.term }, accent, true);
   }, [accent, entry, nextEntry]);
 
   // Reset transient peek / pace progress when switching words
@@ -179,7 +185,7 @@ export function PaperDesk({
     setManualHide(false);
     setPaceProgress(0);
     if (entry && autoSpeakOnAdvance) {
-      speakEnglish(entry.term, accent, { isAutoplay: true });
+      speakEnglish({ id: entry.id, term: entry.term }, accent, { isAutoplay: true });
     }
   }, [entry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -250,9 +256,12 @@ export function PaperDesk({
           playTactileTick('complete', soundEnabled);
         } else {
           playTactileTick('stamp', soundEnabled);
-          // 每隔 2 遍或刚进入遮罩默写区时轻声播报一次，帮助听音写形
+          // 每隔 2 遍或刚进入遮罩默写区时轻声播报一次，帮助听音写形（偶数遍女声、进入默写区用男声换调提示）
           if (nextVal % 2 === 0 || nextVal === blindThreshold) {
-            speakEnglish(entry.term, accent, { isAutoplay: true });
+            speakEnglish({ id: entry.id, term: entry.term }, accent, {
+              isAutoplay: true,
+              firstGender: nextVal >= blindThreshold ? 'male' : 'female',
+            });
           }
         }
       }
@@ -291,7 +300,12 @@ export function PaperDesk({
         }
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        speakEnglish(entry.term, accent);
+        speakEnglish({ id: entry.id, term: entry.term }, accent, {
+          repeat: 2,
+          firstGender: 'female',
+          secondGender: 'male',
+          pauseMs: 550,
+        });
       } else if (e.key === 'h' || e.key === 'H') {
         e.preventDefault();
         if (isInAutoBlindZone) {
@@ -322,9 +336,14 @@ export function PaperDesk({
           <p style={{ color: 'var(--ink-secondary)', fontSize: 14, marginBottom: 18 }}>
             可切换顶部抄写档位，或点击下方直接进入听写自测检验成果。
           </p>
-          <button type="button" className="btn-solid" onClick={onJumpToDictation}>
-            进入拼写自测 →
-          </button>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button type="button" className="btn-accent" onClick={onJumpToShadowing}>
+              去课本跟读巩固 →
+            </button>
+            <button type="button" className="btn-solid" onClick={onJumpToDictation}>
+              进入拼写自测 →
+            </button>
+          </div>
         </div>
       </section>
     );
@@ -491,14 +510,14 @@ export function PaperDesk({
 
           <button
             type="button"
-            className={`audio-btn ${isSpeakingCurrent ? 'accent-active' : ''}`}
-            onClick={() => speakEnglish(entry.term, accent)}
-            title="播放英语书标准词典真人发音 (快捷键 R)"
+            className={`audio-btn ${speakingPass?.pass === 1 ? 'accent-active' : ''}`}
+            onClick={() => speakEnglish({ id: entry.id, term: entry.term }, accent)}
+            title="播放英语书标准女声发音"
           >
             <Volume2 size={15} strokeWidth={1.7} />
             <span>
-              {isSpeakingCurrent
-                ? '正在朗读…'
+              {speakingPass?.pass === 1
+                ? '女声朗读中…'
                 : accent === 'en-GB'
                 ? '英音标准读'
                 : '美音标准读'}
@@ -507,12 +526,19 @@ export function PaperDesk({
 
           <button
             type="button"
-            className="micro-toggle"
-            onClick={() => speakEnglish(entry.term, accent, { repeat: 2, pauseMs: 650 })}
-            title="模拟英语课本磁带：标准语速自然停顿连读 2 遍"
+            className={`micro-toggle ${speakingPass?.pass === 2 ? 'active' : ''}`}
+            onClick={() =>
+              speakEnglish({ id: entry.id, term: entry.term }, accent, {
+                repeat: 2,
+                firstGender: 'female',
+                secondGender: 'male',
+                pauseMs: 550,
+              })
+            }
+            title="复刻官方英语课本录音：第 1 遍女声清亮领读，第 2 遍男声沉稳异调二读 (快捷键 R)"
           >
             <Repeat size={12} strokeWidth={1.7} />
-            <span>课本连读×2</span>
+            <span>{speakingPass?.pass === 2 ? '男声二读中…' : '课本连读×2（女+男）'}</span>
           </button>
 
           <button
@@ -521,7 +547,12 @@ export function PaperDesk({
             onClick={() => {
               const nextAccent = accent === 'en-GB' ? 'en-US' : 'en-GB';
               onChangeAccent(nextAccent);
-              speakEnglish(entry.term, nextAccent);
+              speakEnglish({ id: entry.id, term: entry.term }, nextAccent, {
+                repeat: 2,
+                firstGender: 'female',
+                secondGender: 'male',
+                pauseMs: 550,
+              });
             }}
           >
             切{accent === 'en-GB' ? '美音' : '英音'}
