@@ -1,8 +1,83 @@
-import type { CopyTier, SpeedPreset, VocabEntry } from '../types/vocab';
+import type { CopyTier, MultiplierPreset, SpeedPreset, VocabEntry } from '../types/vocab';
 
-export const TOTAL_BUDGET_MINUTES = 180;
-export const REST_BUFFER_MINUTES = 15; // 3 × 5 min hand rest
+export const REST_BUFFER_MINUTES = 10; // 护手微休
 export const DICTATION_BUFFER_MINUTES = 15; // 15 min active dictation check
+
+export interface MultiplierConfig {
+  id: MultiplierPreset;
+  name: string;
+  shortLabel: string;
+  desc: string;
+  counts: Record<20 | 5 | 1, number>;
+  /** 末段自动遮罩默写遍数（如 ×8 的最后 3 遍自动遮罩） */
+  blindLast: Record<20 | 5 | 1, number>;
+  restMinutes: number;
+}
+
+export const MULTIPLIER_PRESETS: Record<MultiplierPreset, MultiplierConfig> = {
+  efficient: {
+    id: 'efficient',
+    name: '高效精简（推荐）',
+    shortLabel: '高效 8/3/1',
+    desc: '攻坚 ×8（前5抄+后3默写）· 核心 ×3（前2抄+后1默写）· 过眼 ×1，省一半时间且留存率极高',
+    counts: { 20: 8, 5: 3, 1: 1 },
+    blindLast: { 20: 3, 5: 1, 1: 0 },
+    restMinutes: 10,
+  },
+  sprint: {
+    id: 'sprint',
+    name: '考前冲刺',
+    shortLabel: '冲刺 6/2/1',
+    desc: '攻坚 ×6（前4抄+后2默写）· 核心 ×2（1抄+1默写）· 过眼 ×1，约 45 分钟速攻剩余词库',
+    counts: { 20: 6, 5: 2, 1: 1 },
+    blindLast: { 20: 2, 5: 1, 1: 0 },
+    restMinutes: 5,
+  },
+  express: {
+    id: 'express',
+    name: '半小时速通',
+    shortLabel: '速通 3/1/1',
+    desc: '攻坚 ×3（1抄+2默写）· 核心 ×1 · 过眼 ×1，极限半小时过完高频考点',
+    counts: { 20: 3, 5: 1, 1: 1 },
+    blindLast: { 20: 2, 5: 0, 1: 0 },
+    restMinutes: 5,
+  },
+  standard: {
+    id: 'standard',
+    name: '经典深度（3小时）',
+    shortLabel: '深度 20/5/1',
+    desc: '原 3 小时全量强化方案：攻坚 ×20 · 核心 ×5 · 过眼 ×1',
+    counts: { 20: 20, 5: 5, 1: 1 },
+    blindLast: { 20: 5, 5: 2, 1: 0 },
+    restMinutes: 15,
+  },
+};
+
+export const MULTIPLIER_ORDER: MultiplierPreset[] = [
+  'efficient',
+  'sprint',
+  'express',
+  'standard',
+];
+
+export function getTargetCopies(
+  tier: CopyTier,
+  preset: MultiplierPreset = 'efficient'
+): number {
+  if (tier === 0) return 0;
+  return MULTIPLIER_PRESETS[preset].counts[tier];
+}
+
+export function getBlindThreshold(
+  tier: CopyTier,
+  preset: MultiplierPreset = 'efficient'
+): number {
+  if (tier === 0) return 999;
+  const target = MULTIPLIER_PRESETS[preset].counts[tier];
+  const blind = MULTIPLIER_PRESETS[preset].blindLast[tier];
+  if (blind <= 0) return 999;
+  return Math.max(1, target - blind);
+}
 
 export const SPEED_MULTIPLIER: Record<SpeedPreset, number> = {
   slow: 1.18, // 工整慢写
@@ -25,23 +100,24 @@ export function estimateSingleCopySeconds(
 ): number {
   const lettersOnly = entry.term.replace(/[^a-zA-Z]/g, '').length;
   const spaces = (entry.term.match(/\s+/g) || []).length;
-  // 每字母约 0.48s + 词间停顿 0.35s + 遍间换行微顿 1.05s
   const baseSec = lettersOnly * 0.48 + spaces * 0.35 + 1.05;
   return baseSec * SPEED_MULTIPLIER[speedPreset];
 }
 
 /**
- * 估算完成该词当前档位全部遍数的总秒数
+ * 估算完成该词当前档位目标遍数的总秒数
  */
 export function estimateEntryTotalSeconds(
   entry: VocabEntry,
   tier: CopyTier,
-  speedPreset: SpeedPreset = 'standard'
+  speedPreset: SpeedPreset = 'standard',
+  multiplierPreset: MultiplierPreset = 'efficient'
 ): number {
-  if (tier === 0) return 0;
+  const target = getTargetCopies(tier, multiplierPreset);
+  if (target === 0) return 0;
   const perCopy = estimateSingleCopySeconds(entry, speedPreset);
-  const setupSec = tier === 20 ? 11 : tier === 5 ? 6 : 7.5;
-  return Math.round(perCopy * tier + setupSec * SPEED_MULTIPLIER[speedPreset]);
+  const setupSec = target >= 10 ? 11 : target >= 5 ? 6 : target >= 2 ? 4.5 : 6;
+  return Math.round(perCopy * target + setupSec * SPEED_MULTIPLIER[speedPreset]);
 }
 
 /**
@@ -51,18 +127,21 @@ export function estimateEntryRemainingSeconds(
   entry: VocabEntry,
   tier: CopyTier,
   doneCount: number,
-  speedPreset: SpeedPreset = 'standard'
+  speedPreset: SpeedPreset = 'standard',
+  multiplierPreset: MultiplierPreset = 'efficient'
 ): number {
-  if (tier === 0) return 0;
-  const remaining = Math.max(0, tier - doneCount);
+  const target = getTargetCopies(tier, multiplierPreset);
+  if (target === 0) return 0;
+  const remaining = Math.max(0, target - doneCount);
   if (remaining === 0) return 0;
   const perCopy = estimateSingleCopySeconds(entry, speedPreset);
-  const setupSec = doneCount === 0 ? (tier === 20 ? 10 : 5) : 0;
+  const setupSec = doneCount === 0 ? (target >= 10 ? 10 : 4.5) : 0;
   return Math.round(perCopy * remaining + setupSec * SPEED_MULTIPLIER[speedPreset]);
 }
 
 export interface TierSummary {
   tier: 20 | 5 | 1;
+  targetCopies: number;
   count: number;
   completedWords: number;
   totalCopies: number;
@@ -72,6 +151,7 @@ export interface TierSummary {
 }
 
 export interface BudgetSummary {
+  multiplierPreset: MultiplierPreset;
   tiers: Record<20 | 5 | 1, TierSummary>;
   activeWritingMinutes: number;
   remainingWritingMinutes: number;
@@ -96,12 +176,14 @@ export function computeBudgetSummary(
   entries: VocabEntry[],
   overrides: Record<string, CopyTier>,
   progressById: Record<string, number>,
-  speedPreset: SpeedPreset
+  speedPreset: SpeedPreset,
+  multiplierPreset: MultiplierPreset = 'efficient'
 ): BudgetSummary {
+  const cfg = MULTIPLIER_PRESETS[multiplierPreset];
   const tiers: Record<20 | 5 | 1, TierSummary> = {
-    20: { tier: 20, count: 0, completedWords: 0, totalCopies: 0, completedCopies: 0, estimatedMinutes: 0, remainingMinutes: 0 },
-    5: { tier: 5, count: 0, completedWords: 0, totalCopies: 0, completedCopies: 0, estimatedMinutes: 0, remainingMinutes: 0 },
-    1: { tier: 1, count: 0, completedWords: 0, totalCopies: 0, completedCopies: 0, estimatedMinutes: 0, remainingMinutes: 0 },
+    20: { tier: 20, targetCopies: cfg.counts[20], count: 0, completedWords: 0, totalCopies: 0, completedCopies: 0, estimatedMinutes: 0, remainingMinutes: 0 },
+    5: { tier: 5, targetCopies: cfg.counts[5], count: 0, completedWords: 0, totalCopies: 0, completedCopies: 0, estimatedMinutes: 0, remainingMinutes: 0 },
+    1: { tier: 1, targetCopies: cfg.counts[1], count: 0, completedWords: 0, totalCopies: 0, completedCopies: 0, estimatedMinutes: 0, remainingMinutes: 0 },
   };
 
   let filteredCount = 0;
@@ -114,15 +196,16 @@ export function computeBudgetSummary(
       filteredCount += 1;
       continue;
     }
+    const target = cfg.counts[tier];
     const rawDone = progressById[entry.id] ?? 0;
-    const done = Math.min(tier, Math.max(0, rawDone));
+    const done = Math.min(target, Math.max(0, rawDone));
     const bucket = tiers[tier];
     bucket.count += 1;
-    if (done >= tier) bucket.completedWords += 1;
-    bucket.totalCopies += tier;
+    if (done >= target) bucket.completedWords += 1;
+    bucket.totalCopies += target;
     bucket.completedCopies += done;
-    secAcc[tier] += estimateEntryTotalSeconds(entry, tier, speedPreset);
-    remAcc[tier] += estimateEntryRemainingSeconds(entry, tier, done, speedPreset);
+    secAcc[tier] += estimateEntryTotalSeconds(entry, tier, speedPreset, multiplierPreset);
+    remAcc[tier] += estimateEntryRemainingSeconds(entry, tier, done, speedPreset, multiplierPreset);
   }
 
   for (const t of [20, 5, 1] as const) {
@@ -134,12 +217,13 @@ export function computeBudgetSummary(
   const remainingWritingMinutes = Math.round((remAcc[20] + remAcc[5] + remAcc[1]) / 60);
 
   return {
+    multiplierPreset,
     tiers,
     activeWritingMinutes,
     remainingWritingMinutes,
-    restMinutes: REST_BUFFER_MINUTES,
+    restMinutes: cfg.restMinutes,
     dictationMinutes: DICTATION_BUFFER_MINUTES,
-    grandTotalMinutes: activeWritingMinutes + REST_BUFFER_MINUTES + DICTATION_BUFFER_MINUTES,
+    grandTotalMinutes: activeWritingMinutes + cfg.restMinutes + DICTATION_BUFFER_MINUTES,
     totalActiveWords: tiers[20].count + tiers[5].count + tiers[1].count,
     completedActiveWords:
       tiers[20].completedWords + tiers[5].completedWords + tiers[1].completedWords,

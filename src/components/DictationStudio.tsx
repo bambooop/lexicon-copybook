@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, Headphones, Repeat, RotateCcw, Shuffle, Volume2 } from 'lucide-react';
-import type { AccentType, CopyTier, VocabEntry } from '../types/vocab';
-import { getEffectiveTier } from '../utils/budgetEngine';
+import type { AccentType, CopyTier, MultiplierPreset, VocabEntry } from '../types/vocab';
+import { getEffectiveTier, getTargetCopies, MULTIPLIER_PRESETS } from '../utils/budgetEngine';
 import { playTactileTick, preloadEnglish, speakEnglish } from '../utils/speechAndSound';
 
 type TestScope = 'tier20' | 'completed' | 'mistakes' | 'allActive';
@@ -9,6 +9,7 @@ type TestStyle = 'meaning' | 'audio';
 
 interface DictationStudioProps {
   entries: VocabEntry[];
+  multiplierPreset: MultiplierPreset;
   tierOverrides: Record<string, CopyTier>;
   progressById: Record<string, number>;
   mistakesById: Record<string, number>;
@@ -59,6 +60,7 @@ function shuffleList<T>(list: T[]): T[] {
 
 export function DictationStudio({
   entries,
+  multiplierPreset,
   tierOverrides,
   progressById,
   mistakesById,
@@ -88,14 +90,15 @@ export function DictationStudio({
     } else if (scope === 'completed') {
       filtered = activeEntries.filter((e) => {
         const t = getEffectiveTier(e, tierOverrides);
-        return t > 0 && (progressById[e.id] ?? 0) >= t;
+        const target = getTargetCopies(t, multiplierPreset);
+        return target > 0 && (progressById[e.id] ?? 0) >= target;
       });
     } else {
       filtered = activeEntries;
     }
 
     return seed === 0 ? filtered : shuffleList(filtered);
-  }, [entries, mistakesById, progressById, scope, seed, tierOverrides]);
+  }, [entries, mistakesById, multiplierPreset, progressById, scope, seed, tierOverrides]);
 
   const current = pool[cursor] ?? null;
 
@@ -160,7 +163,9 @@ export function DictationStudio({
     }
   };
 
+  const presetCounts = MULTIPLIER_PRESETS[multiplierPreset].counts;
   const currentTier = current ? getEffectiveTier(current, tierOverrides) : 1;
+  const currentTargetCopies = getTargetCopies(currentTier, multiplierPreset);
 
   return (
     <section className="dictation-shell" aria-label="拼写与听写自测工作室">
@@ -168,7 +173,7 @@ export function DictationStudio({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {(
             [
-              { id: 'tier20', label: '×20 攻坚全测' },
+              { id: 'tier20', label: `×${presetCounts[20]} 攻坚全测` },
               { id: 'mistakes', label: `错词回炉本 (${Object.keys(mistakesById).length})` },
               { id: 'completed', label: '已抄完抽测' },
               { id: 'allActive', label: 'Unit 1–7 综合' },
@@ -236,7 +241,7 @@ export function DictationStudio({
             <span>
               QUESTION {String(cursor + 1).padStart(2, '0')} / {String(pool.length).padStart(2, '0')} · UNIT 0{current.unit} · P.{current.page}
             </span>
-            <span>当前档位 ×{currentTier}</span>
+            <span>当前档位 ×{currentTargetCopies}</span>
           </div>
 
           <div className="dictation-prompt-card">
@@ -375,7 +380,7 @@ export function DictationStudio({
                     className="micro-toggle active"
                     onClick={() => onPromoteTo20(current.id)}
                   >
-                    升档至 ×20 重点重抄
+                    升档至 ×{presetCounts[20]} 重点重抄
                   </button>
                 )}
               </div>

@@ -9,11 +9,14 @@ import {
   Search,
   Volume2,
 } from 'lucide-react';
-import type { AccentType, CopyTier, EntryKind, SpeedPreset, VocabEntry } from '../types/vocab';
+import type { AccentType, CopyTier, EntryKind, MultiplierPreset, SpeedPreset, VocabEntry } from '../types/vocab';
 import {
   estimateEntryRemainingSeconds,
   estimateEntryTotalSeconds,
+  getBlindThreshold,
   getEffectiveTier,
+  getTargetCopies,
+  MULTIPLIER_PRESETS,
 } from '../utils/budgetEngine';
 import { playTactileTick, speakEnglish } from '../utils/speechAndSound';
 
@@ -25,6 +28,7 @@ interface CopyTableViewProps {
   entries: VocabEntry[];
   activeTier: 20 | 5 | 1;
   onChangeActiveTier: (tier: 20 | 5 | 1) => void;
+  multiplierPreset: MultiplierPreset;
   tierOverrides: Record<string, CopyTier>;
   progressById: Record<string, number>;
   mistakesById: Record<string, number>;
@@ -98,6 +102,7 @@ export function CopyTableView({
   entries,
   activeTier,
   onChangeActiveTier,
+  multiplierPreset,
   tierOverrides,
   progressById,
   mistakesById,
@@ -122,6 +127,7 @@ export function CopyTableView({
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
 
   const scope: TableTierScope = showAllTiers ? 'all' : activeTier;
+  const presetCounts = MULTIPLIER_PRESETS[multiplierPreset].counts;
 
   const rows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -136,9 +142,10 @@ export function CopyTableView({
         if (unitFilter !== 'all' && entry.unit !== unitFilter) return false;
         if (kindFilter !== 'all' && entry.kind !== kindFilter) return false;
 
-        const done = Math.min(tier, progressById[entry.id] ?? 0);
-        if (statusFilter === 'todo' && done >= tier) return false;
-        if (statusFilter === 'done' && done < tier) return false;
+        const target = getTargetCopies(tier, multiplierPreset);
+        const done = Math.min(target, progressById[entry.id] ?? 0);
+        if (statusFilter === 'todo' && done >= target) return false;
+        if (statusFilter === 'done' && done < target) return false;
         if (statusFilter === 'mistake' && (mistakesById[entry.id] ?? 0) === 0) return false;
 
         if (q) {
@@ -149,7 +156,6 @@ export function CopyTableView({
       });
 
     if (scope === 'all') {
-      // 全档位总表按 ×20 -> ×5 -> ×1 再按单元排序
       return list.sort((a, b) => {
         if (b.tier !== a.tier) return b.tier - a.tier;
         if (a.entry.unit !== b.entry.unit) return a.entry.unit - b.entry.unit;
@@ -161,6 +167,7 @@ export function CopyTableView({
     entries,
     kindFilter,
     mistakesById,
+    multiplierPreset,
     progressById,
     scope,
     searchQuery,
@@ -177,12 +184,13 @@ export function CopyTableView({
     let remSec = 0;
     for (const { entry, tier } of rows) {
       if (tier === 0) continue;
-      const done = Math.min(tier, progressById[entry.id] ?? 0);
-      totalCopies += tier;
+      const target = getTargetCopies(tier, multiplierPreset);
+      const done = Math.min(target, progressById[entry.id] ?? 0);
+      totalCopies += target;
       doneCopies += done;
-      if (done >= tier) doneWords += 1;
-      totalSec += estimateEntryTotalSeconds(entry, tier, speedPreset);
-      remSec += estimateEntryRemainingSeconds(entry, tier, done, speedPreset);
+      if (done >= target) doneWords += 1;
+      totalSec += estimateEntryTotalSeconds(entry, tier, speedPreset, multiplierPreset);
+      remSec += estimateEntryRemainingSeconds(entry, tier, done, speedPreset, multiplierPreset);
     }
     return {
       count: rows.length,
@@ -192,22 +200,22 @@ export function CopyTableView({
       totalMinutes: Math.round(totalSec / 60),
       remainingMinutes: Math.round(remSec / 60),
     };
-  }, [progressById, rows, speedPreset]);
+  }, [multiplierPreset, progressById, rows, speedPreset]);
 
-  const handleStamp = (id: string, target: number, maxTier: 20 | 5 | 1) => {
+  const handleStamp = (id: string, target: number, maxCopies: number) => {
     onEnsureTimerStarted();
-    const cur = Math.min(maxTier, progressById[id] ?? 0);
+    const cur = Math.min(maxCopies, progressById[id] ?? 0);
     const next = target === cur ? target - 1 : target;
-    onSetWordProgress(id, next, maxTier);
-    playTactileTick(next >= maxTier ? 'complete' : 'stamp', soundEnabled);
+    onSetWordProgress(id, next, maxCopies);
+    playTactileTick(next >= maxCopies ? 'complete' : 'stamp', soundEnabled);
   };
 
-  const handleBatchAdd = (id: string, delta: number, maxTier: 20 | 5 | 1) => {
+  const handleBatchAdd = (id: string, delta: number, maxCopies: number) => {
     onEnsureTimerStarted();
-    const cur = Math.min(maxTier, progressById[id] ?? 0);
-    const next = Math.min(maxTier, cur + delta);
-    onSetWordProgress(id, next, maxTier);
-    playTactileTick(next >= maxTier ? 'complete' : 'stamp', soundEnabled);
+    const cur = Math.min(maxCopies, progressById[id] ?? 0);
+    const next = Math.min(maxCopies, cur + delta);
+    onSetWordProgress(id, next, maxCopies);
+    playTactileTick(next >= maxCopies ? 'complete' : 'stamp', soundEnabled);
   };
 
   const toggleRevealRow = (id: string) => {
@@ -225,12 +233,12 @@ export function CopyTableView({
 
   const scopeHeadline =
     scope === 20
-      ? '×20 攻坚高危词抄写大表（每行 2×10 印章格 · 末 5 格建议遮罩默写）'
+      ? `×${presetCounts[20]} 攻坚高危词抄写大表（当前倍率：${MULTIPLIER_PRESETS[multiplierPreset].shortLabel} · 虚线格建议遮罩默写）`
       : scope === 5
-      ? '×5 核心词与高频短语大表（每行 5 格印章 · 写满一行可直点 05）'
+      ? `×${presetCounts[5]} 核心词与高频短语大表（写满一行可一键打卡）`
       : scope === 1
-      ? '×1 过眼速抄总表（高密度快速过一遍 · 单击打卡）'
-      : 'Unit 1–7 全档位抄写总表（按 ×20 → ×5 → ×1 自动分组适应格数）';
+      ? `×${presetCounts[1]} 过眼速抄总表（高密度快速过一遍 · 单击打卡）`
+      : `Unit 1–7 全档位抄写总表（按 ×${presetCounts[20]} → ×${presetCounts[5]} → ×${presetCounts[1]} 自动分组）`;
 
   return (
     <section className="table-shell" aria-label="自适应档位抄写大表">
@@ -240,9 +248,9 @@ export function CopyTableView({
           <div className="tier-override-group" role="tablist" aria-label="大表档位视图">
             {(
               [
-                { id: 20, label: '×20 攻坚表' },
-                { id: 5, label: '×5 核心表' },
-                { id: 1, label: '×1 过眼表' },
+                { id: 20, label: `×${presetCounts[20]} 攻坚表` },
+                { id: 5, label: `×${presetCounts[5]} 核心表` },
+                { id: 1, label: `×${presetCounts[1]} 过眼表` },
                 { id: 'all', label: '全档位总表' },
               ] as const
             ).map((item) => (
@@ -399,11 +407,11 @@ export function CopyTableView({
                 <th className="col-meaning">中文释义与拼写要点</th>
                 <th className="col-tally">
                   {scope === 20
-                    ? '抄写打卡（20 遍 · 点击直跳或点 +5）'
+                    ? `抄写打卡（${presetCounts[20]} 遍 · 点击直跳）`
                     : scope === 5
-                    ? '抄写打卡（5 遍 · 点击直跳）'
+                    ? `抄写打卡（${presetCounts[5]} 遍 · 点击直跳）`
                     : scope === 1
-                    ? '抄写打卡（1 遍）'
+                    ? `抄写打卡（${presetCounts[1]} 遍）`
                     : '自适应档位抄写进度'}
                 </th>
                 <th className="col-ops">调档</th>
@@ -412,8 +420,10 @@ export function CopyTableView({
             <tbody>
               {rows.map(({ entry, tier }, idx) => {
                 if (tier === 0) return null;
-                const done = Math.min(tier, progressById[entry.id] ?? 0);
-                const isDone = done >= tier;
+                const target = getTargetCopies(tier, multiplierPreset);
+                const blindThreshold = getBlindThreshold(tier, multiplierPreset);
+                const done = Math.min(target, progressById[entry.id] ?? 0);
+                const isDone = done >= target;
                 const isRevealed = !maskEnglish || Boolean(revealedIds[entry.id]);
                 const mistakeCnt = mistakesById[entry.id] ?? 0;
 
@@ -431,7 +441,7 @@ export function CopyTableView({
                         <span className="unit-tag">U{entry.unit}</span>
                         <span className="ledger-page">P.{entry.page}</span>
                         {scope === 'all' && (
-                          <span className={`ledger-tier-pill t-${tier}`}>×{tier}</span>
+                          <span className={`ledger-tier-pill t-${tier}`}>×{target}</span>
                         )}
                       </div>
                     </td>
@@ -515,19 +525,19 @@ export function CopyTableView({
                     </td>
 
                     <td className="col-tally">
-                      {tier === 20 && (
+                      {target >= 10 && (
                         <div className="mini-tally-20-wrap">
                           <div className="mini-grid-20">
-                            {Array.from({ length: 20 }, (_, i) => {
+                            {Array.from({ length: target }, (_, i) => {
                               const n = i + 1;
                               const stamped = n <= done;
                               return (
                                 <button
                                   key={n}
                                   type="button"
-                                  className={`mini-cell ${stamped ? 'stamped' : ''} ${n > 15 ? 'blind-zone' : ''}`}
-                                  onClick={() => handleStamp(entry.id, n, 20)}
-                                  title={`标记已抄 ${n}/20 遍`}
+                                  className={`mini-cell ${stamped ? 'stamped' : ''} ${n > blindThreshold ? 'blind-zone' : ''}`}
+                                  onClick={() => handleStamp(entry.id, n, target)}
+                                  title={`标记已抄 ${n}/${target} 遍`}
                                 >
                                   {n}
                                 </button>
@@ -536,13 +546,13 @@ export function CopyTableView({
                           </div>
                           <div className="mini-tally-side">
                             <span className="mini-count-mono">
-                              {String(done).padStart(2, '0')}/20
+                              {String(done).padStart(2, '0')}/{target}
                             </span>
                             <button
                               type="button"
                               className="mini-batch-btn"
                               disabled={isDone}
-                              onClick={() => handleBatchAdd(entry.id, 5, 20)}
+                              onClick={() => handleBatchAdd(entry.id, 5, target)}
                               title="一次连盖 5 格"
                             >
                               +5
@@ -551,19 +561,19 @@ export function CopyTableView({
                         </div>
                       )}
 
-                      {tier === 5 && (
+                      {target > 1 && target < 10 && (
                         <div className="mini-tally-5-wrap">
-                          <div className="mini-grid-5">
-                            {Array.from({ length: 5 }, (_, i) => {
+                          <div className={`mini-grid-dynamic cols-${target}`}>
+                            {Array.from({ length: target }, (_, i) => {
                               const n = i + 1;
                               const stamped = n <= done;
                               return (
                                 <button
                                   key={n}
                                   type="button"
-                                  className={`mini-cell-5 ${stamped ? 'stamped' : ''} ${n > 3 ? 'blind-zone' : ''}`}
-                                  onClick={() => handleStamp(entry.id, n, 5)}
-                                  title={`标记已抄 ${n}/5 遍`}
+                                  className={`mini-cell-5 ${tier === 20 ? 'is-accent-tier' : ''} ${stamped ? 'stamped' : ''} ${n > blindThreshold ? 'blind-zone' : ''}`}
+                                  onClick={() => handleStamp(entry.id, n, target)}
+                                  title={`标记已抄 ${n}/${target} 遍`}
                                 >
                                   0{n}
                                 </button>
@@ -573,18 +583,16 @@ export function CopyTableView({
                           <button
                             type="button"
                             className={`mini-batch-btn ${isDone ? 'done' : ''}`}
-                            onClick={() =>
-                              handleStamp(entry.id, isDone ? 0 : 5, 5)
-                            }
-                            title={isDone ? '撤销全部 5 遍' : '一键标记写完 5 遍'}
+                            onClick={() => handleStamp(entry.id, isDone ? 0 : target, target)}
+                            title={isDone ? `撤销全部 ${target} 遍` : `一键标记写完 ${target} 遍`}
                           >
                             <CheckCheck size={12} />
-                            <span>{isDone ? '满' : '全5'}</span>
+                            <span>{isDone ? '满' : `全${target}`}</span>
                           </button>
                         </div>
                       )}
 
-                      {tier === 1 && (
+                      {target === 1 && (
                         <button
                           type="button"
                           className={`mini-single-stamp ${isDone ? 'stamped' : ''}`}
@@ -605,7 +613,7 @@ export function CopyTableView({
                             className={`tier-override-btn ${tier === t ? 'active' : ''}`}
                             onClick={() => onSetWordTier(entry.id, t)}
                           >
-                            {t}
+                            {presetCounts[t]}
                           </button>
                         ))}
                       </div>

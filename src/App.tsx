@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Coffee } from 'lucide-react';
 import { VOCAB_ENTRIES } from './data/vocabUnits1to7';
 import type { AppView, CopyTier } from './types/vocab';
-import { computeBudgetSummary, getEffectiveTier } from './utils/budgetEngine';
+import { computeBudgetSummary, getEffectiveTier, getTargetCopies } from './utils/budgetEngine';
 import { useStudyStore } from './hooks/useStudyStore';
 import { useWakeLock } from './hooks/useWakeLock';
 import { HeaderBar } from './components/HeaderBar';
@@ -15,6 +15,7 @@ import { PrintCopybook } from './components/PrintCopybook';
 import { ScheduleModal } from './components/ScheduleModal';
 import { FilteredPoolModal } from './components/FilteredPoolModal';
 import { ResetConfirmModal, type ResetScope } from './components/ResetConfirmModal';
+import { SleepAudioModal } from './components/SleepAudioModal';
 
 const REST_INTERVAL_SEC = 50 * 60; // 每专注 50 分钟提醒护手微休
 
@@ -23,6 +24,7 @@ export function App() {
     state,
     setTheme,
     setSpeedPreset,
+    setMultiplierPreset,
     setAccent,
     setLastView,
     setLastTier,
@@ -87,6 +89,7 @@ export function App() {
   const [timerRunning, setTimerRunning] = useState(false);
   const [wakeLockWanted, setWakeLockWanted] = useState(true);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [sleepAudioOpen, setSleepAudioOpen] = useState(false);
   const [poolOpen, setPoolOpen] = useState(false);
   const [resetModalState, setResetModalState] = useState<{ open: boolean; scope: ResetScope }>({
     open: false,
@@ -118,10 +121,13 @@ export function App() {
         VOCAB_ENTRIES,
         state.tierOverrides,
         state.progressById,
-        state.speedPreset
+        state.speedPreset,
+        state.multiplierPreset
       ),
-    [state.progressById, state.speedPreset, state.tierOverrides]
+    [state.multiplierPreset, state.progressById, state.speedPreset, state.tierOverrides]
   );
+
+  const activeTargetCopies = getTargetCopies(activeTier, state.multiplierPreset);
 
   const visibleEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -132,8 +138,8 @@ export function App() {
       if (kindFilter !== 'all' && entry.kind !== kindFilter) return false;
 
       const done = state.progressById[entry.id] ?? 0;
-      if (statusFilter === 'todo' && done >= activeTier) return false;
-      if (statusFilter === 'done' && done < activeTier) return false;
+      if (statusFilter === 'todo' && done >= activeTargetCopies) return false;
+      if (statusFilter === 'done' && done < activeTargetCopies) return false;
       if (statusFilter === 'mistake' && (state.mistakesById[entry.id] ?? 0) === 0) return false;
 
       if (q) {
@@ -143,6 +149,7 @@ export function App() {
       return true;
     });
   }, [
+    activeTargetCopies,
     activeTier,
     kindFilter,
     searchQuery,
@@ -185,10 +192,10 @@ export function App() {
     }
 
     const firstUnfinished = visibleEntries.find(
-      (e) => (state.progressById[e.id] ?? 0) < activeTier
+      (e) => (state.progressById[e.id] ?? 0) < activeTargetCopies
     );
     setSelectedId((firstUnfinished ?? visibleEntries[0]).id);
-  }, [activeTier, selectedId, setSelectedId, state.lastSelectedByTier, state.progressById, visibleEntries]);
+  }, [activeTargetCopies, activeTier, selectedId, setSelectedId, state.lastSelectedByTier, state.progressById, visibleEntries]);
 
   const selectedIndex = visibleEntries.findIndex((e) => e.id === selectedId);
   const selectedEntry = selectedIndex >= 0 ? visibleEntries[selectedIndex] : null;
@@ -248,6 +255,7 @@ export function App() {
         onChangeView={setActiveView}
         activeTier={activeTier}
         onChangeTier={setActiveTier}
+        multiplierPreset={state.multiplierPreset}
         theme={state.theme}
         onChangeTheme={setTheme}
         summary={summary}
@@ -255,6 +263,7 @@ export function App() {
         timerRunning={timerRunning}
         onToggleTimer={() => setTimerRunning((r) => !r)}
         onOpenSchedule={() => setScheduleOpen(true)}
+        onOpenSleepAudio={() => setSleepAudioOpen(true)}
         onOpenReset={() => setResetModalState({ open: true, scope: 'progress' })}
         onOpenMobileRail={() => setMobileRailOpen(true)}
       />
@@ -284,7 +293,7 @@ export function App() {
         <main className="workspace-grid">
           <WordIndexRail
             entries={visibleEntries}
-            activeTier={activeTier}
+            targetCopies={activeTargetCopies}
             selectedId={selectedId}
             onSelect={setSelectedId}
             progressById={state.progressById}
@@ -311,7 +320,10 @@ export function App() {
                 : null
             }
             tier={activeTier}
-            doneCount={selectedEntry ? Math.min(activeTier, state.progressById[selectedEntry.id] ?? 0) : 0}
+            multiplierPreset={state.multiplierPreset}
+            doneCount={
+              selectedEntry ? Math.min(activeTargetCopies, state.progressById[selectedEntry.id] ?? 0) : 0
+            }
             mistakeCount={selectedEntry ? state.mistakesById[selectedEntry.id] ?? 0 : 0}
             indexInList={Math.max(0, selectedIndex)}
             totalInList={visibleEntries.length}
@@ -329,7 +341,7 @@ export function App() {
             onToggleSetting={toggleSetting}
             onSetProgress={(cnt) => {
               if (selectedEntry) {
-                setWordProgress(selectedEntry.id, cnt, activeTier);
+                setWordProgress(selectedEntry.id, cnt, activeTargetCopies);
               }
             }}
             onChangeTier={handleChangeEntryTier}
@@ -345,6 +357,7 @@ export function App() {
       {activeView === 'shadowing' && (
         <ShadowingStudio
           entries={VOCAB_ENTRIES}
+          multiplierPreset={state.multiplierPreset}
           tierOverrides={state.tierOverrides}
           progressById={state.progressById}
           mistakesById={state.mistakesById}
@@ -365,6 +378,7 @@ export function App() {
           entries={VOCAB_ENTRIES}
           activeTier={activeTier}
           onChangeActiveTier={setActiveTier}
+          multiplierPreset={state.multiplierPreset}
           tierOverrides={state.tierOverrides}
           progressById={state.progressById}
           mistakesById={state.mistakesById}
@@ -393,6 +407,7 @@ export function App() {
       {activeView === 'dictation' && (
         <DictationStudio
           entries={VOCAB_ENTRIES}
+          multiplierPreset={state.multiplierPreset}
           tierOverrides={state.tierOverrides}
           progressById={state.progressById}
           mistakesById={state.mistakesById}
@@ -407,6 +422,7 @@ export function App() {
       {activeView === 'print' && (
         <PrintCopybook
           entries={VOCAB_ENTRIES}
+          multiplierPreset={state.multiplierPreset}
           tierOverrides={state.tierOverrides}
           progressById={state.progressById}
         />
@@ -418,6 +434,18 @@ export function App() {
         summary={summary}
         state={state}
         onChangeSpeed={setSpeedPreset}
+        onChangeMultiplier={(preset) => {
+          setMultiplierPreset(preset);
+          setToastMsg(
+            preset === 'efficient'
+              ? '已切至「高效精简 8/3/1」（已抄进度完整保留）'
+              : preset === 'sprint'
+              ? '已切至「考前冲刺 6/2/1」（已抄进度完整保留）'
+              : preset === 'express'
+              ? '已切至「半小时速通 3/1/1」（已抄进度完整保留）'
+              : '已切至「经典深度 20/5/1」（已抄进度完整保留）'
+          );
+        }}
         onRequestReset={(scope) => setResetModalState({ open: true, scope })}
         onImportJson={importStateJson}
       />
@@ -432,9 +460,15 @@ export function App() {
         onConfirmReset={handleConfirmReset}
       />
 
+      <SleepAudioModal
+        open={sleepAudioOpen}
+        onClose={() => setSleepAudioOpen(false)}
+      />
+
       <FilteredPoolModal
         open={poolOpen}
         onClose={() => setPoolOpen(false)}
+        multiplierPreset={state.multiplierPreset}
         poolEntries={poolEntries}
         onRestoreEntry={(id, t) => setWordTier(id, t)}
       />

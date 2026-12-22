@@ -1,19 +1,22 @@
 import { useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
-import type { CopyTier, VocabEntry } from '../types/vocab';
-import { getEffectiveTier } from '../utils/budgetEngine';
+import type { CopyTier, MultiplierPreset, VocabEntry } from '../types/vocab';
+import { getEffectiveTier, getTargetCopies, MULTIPLIER_PRESETS } from '../utils/budgetEngine';
 
 interface PrintCopybookProps {
   entries: VocabEntry[];
+  multiplierPreset: MultiplierPreset;
   tierOverrides: Record<string, CopyTier>;
   progressById: Record<string, number>;
 }
 
 export function PrintCopybook({
   entries,
+  multiplierPreset,
   tierOverrides,
   progressById,
 }: PrintCopybookProps) {
+  const presetCfg = MULTIPLIER_PRESETS[multiplierPreset];
   const [includeTiers, setIncludeTiers] = useState<Record<20 | 5 | 1, boolean>>({
     20: true,
     5: true,
@@ -31,16 +34,17 @@ export function PrintCopybook({
     return ([20, 5, 1] as const)
       .filter((t) => includeTiers[t])
       .map((tier) => {
+        const target = getTargetCopies(tier, multiplierPreset);
         const items = entries.filter((e) => {
           if (getEffectiveTier(e, tierOverrides) !== tier) return false;
           if (unitFilter !== 'all' && e.unit !== unitFilter) return false;
-          if (onlyUnfinished && (progressById[e.id] ?? 0) >= tier) return false;
+          if (onlyUnfinished && (progressById[e.id] ?? 0) >= target) return false;
           return true;
         });
-        return { tier, items };
+        return { tier, target, items };
       })
       .filter((sec) => sec.items.length > 0);
-  }, [entries, includeTiers, onlyUnfinished, progressById, tierOverrides, unitFilter]);
+  }, [entries, includeTiers, multiplierPreset, onlyUnfinished, progressById, tierOverrides, unitFilter]);
 
   const totalEntries = sections.reduce((sum, s) => sum + s.items.length, 0);
 
@@ -56,7 +60,7 @@ export function PrintCopybook({
               className={`micro-toggle ${includeTiers[t] ? 'active' : ''}`}
               onClick={() => toggleTier(t)}
             >
-              ×{t} 档
+              ×{presetCfg.counts[t]} 档
             </button>
           ))}
 
@@ -124,7 +128,7 @@ export function PrintCopybook({
           <div>
             <div className="print-sheet-title">LEXICON · 八年级上册月考分级抄写字帖</div>
             <div style={{ fontSize: 12, color: '#555555', marginTop: 2 }}>
-              人教版 2022 课标重点词汇精选 · Unit 1–7 · 3 小时冲刺计划
+              人教版 2022 课标重点词汇精选 · Unit 1–7 · 倍率方案：{presetCfg.shortLabel}
             </div>
           </div>
           <div className="print-sheet-meta">
@@ -137,22 +141,22 @@ export function PrintCopybook({
             请至少勾选一个抄写档位以生成字帖预览。
           </div>
         ) : (
-          sections.map(({ tier, items }) => (
+          sections.map(({ tier, target, items }) => (
             <div key={tier}>
               <div className="print-section-title">
                 {tier === 20
-                  ? `第一部分 · ×20 攻坚高频易错词（${items.length} 词 · 建议最后 5 格折纸默写）`
+                  ? `第一部分 · ×${target} 攻坚高频易错词（${items.length} 词 · 建议最后 ${presetCfg.blindLast[20]} 格折纸默写）`
                   : tier === 5
-                  ? `第二部分 · ×5 核心词与必考短语（${items.length} 项）`
-                  : `第三部分 · ×1 过眼速抄巩固（${items.length} 项）`}
+                  ? `第二部分 · ×${target} 核心词与必考短语（${items.length} 项）`
+                  : `第三部分 · ×${target} 过眼速抄巩固（${items.length} 项）`}
               </div>
 
               {items.map((entry, idx) => {
                 const isPhrase = entry.kind === 'phrase' || entry.term.length > 14;
                 const gridClass =
-                  tier === 1
+                  target === 1
                     ? 'print-lines-grid cols-1'
-                    : isPhrase
+                    : target <= 3 || isPhrase
                     ? 'print-lines-grid cols-3'
                     : 'print-lines-grid';
 
@@ -174,7 +178,7 @@ export function PrintCopybook({
                     </div>
 
                     <div className={gridClass}>
-                      {Array.from({ length: tier }, (_, i) => (
+                      {Array.from({ length: target }, (_, i) => (
                         <div
                           key={i}
                           className={`print-slot ${lineStyle === 'four-line' ? 'four-line' : ''}`}

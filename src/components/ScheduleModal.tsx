@@ -1,9 +1,10 @@
 import { Download, RotateCcw, Upload, X } from 'lucide-react';
 import { useRef } from 'react';
-import type { SpeedPreset, StudyState } from '../types/vocab';
+import type { MultiplierPreset, SpeedPreset, StudyState } from '../types/vocab';
 import {
+  MULTIPLIER_ORDER,
+  MULTIPLIER_PRESETS,
   SPEED_LABEL,
-  TOTAL_BUDGET_MINUTES,
   type BudgetSummary,
 } from '../utils/budgetEngine';
 
@@ -13,6 +14,7 @@ interface ScheduleModalProps {
   summary: BudgetSummary;
   state: StudyState;
   onChangeSpeed: (preset: SpeedPreset) => void;
+  onChangeMultiplier: (preset: MultiplierPreset) => void;
   onRequestReset: (scope: 'progress' | 'all') => void;
   onImportJson: (raw: string) => boolean;
 }
@@ -23,6 +25,7 @@ export function ScheduleModal({
   summary,
   state,
   onChangeSpeed,
+  onChangeMultiplier,
   onRequestReset,
   onImportJson,
 }: ScheduleModalProps) {
@@ -62,19 +65,52 @@ export function ScheduleModal({
     e.target.value = '';
   };
 
+  const activePresetCfg = MULTIPLIER_PRESETS[state.multiplierPreset];
+
   return (
     <div className="modal-backdrop no-print" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <div className="modal-title">3 小时预算与周末分段排期</div>
+            <div className="modal-title">抄写倍率切换与预算排期</div>
             <div style={{ fontSize: 12.5, color: 'var(--ink-tertiary)' }}>
-              当前估算总计 <strong>{summary.grandTotalMinutes} 分钟</strong>（目标 {TOTAL_BUDGET_MINUTES} 分钟 · 共 {summary.totalCopies} 遍手写）
+              当前方案 <strong>{activePresetCfg.shortLabel}</strong> · 剩余手写约{' '}
+              <strong style={{ color: 'var(--accent-primary)' }}>{summary.remainingWritingMinutes} 分钟</strong>
+              （全量总计 {summary.grandTotalMinutes} 分钟 · 共 {summary.totalCopies} 遍）
             </div>
           </div>
           <button type="button" className="micro-toggle" onClick={onClose} aria-label="关闭">
             <X size={16} />
           </button>
+        </div>
+
+        {/* 抄写倍率方案一键切换（无损保留全部已抄进度） */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>一键切换抄写倍率（已抄进度自动完整保留）：</span>
+          </div>
+          <div className="multiplier-preset-grid">
+            {MULTIPLIER_ORDER.map((id) => {
+              const cfg = MULTIPLIER_PRESETS[id];
+              const isSelected = state.multiplierPreset === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={`multiplier-card ${isSelected ? 'active' : ''}`}
+                  onClick={() => onChangeMultiplier(id)}
+                >
+                  <div className="multiplier-card-top">
+                    <strong>{cfg.name}</strong>
+                    <span className="multiplier-badge">
+                      ×{cfg.counts[20]} / ×{cfg.counts[5]} / ×{cfg.counts[1]}
+                    </span>
+                  </div>
+                  <div className="multiplier-card-desc">{cfg.desc}</div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* 手写速度校准 */}
@@ -94,50 +130,50 @@ export function ScheduleModal({
           </div>
         </div>
 
-        {/* 180 分钟构成条 */}
+        {/* 预算构成条 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="budget-bar">
-            <div style={{ width: `${pct20}%`, backgroundColor: 'var(--accent-primary)' }} title="×20 攻坚" />
-            <div style={{ width: `${pct5}%`, backgroundColor: 'var(--accent-tier5)' }} title="×5 核心" />
-            <div style={{ width: `${pct1}%`, backgroundColor: 'var(--accent-tier1)' }} title="×1 过眼" />
+            <div style={{ width: `${pct20}%`, backgroundColor: 'var(--accent-primary)' }} title="攻坚档" />
+            <div style={{ width: `${pct5}%`, backgroundColor: 'var(--accent-tier5)' }} title="核心档" />
+            <div style={{ width: `${pct1}%`, backgroundColor: 'var(--accent-tier1)' }} title="过眼档" />
             <div style={{ width: `${pctRest}%`, backgroundColor: 'var(--border-hairline)' }} title="护手微休与抽测" />
           </div>
 
           <table className="schedule-table">
             <thead>
               <tr>
-                <th>阶段</th>
+                <th>档位</th>
                 <th>词量</th>
                 <th>总遍数</th>
-                <th>预计耗时</th>
+                <th>剩余预计</th>
                 <th>已完成</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><strong style={{ color: 'var(--accent-primary)' }}>×20 攻坚档</strong></td>
+                <td><strong style={{ color: 'var(--accent-primary)' }}>×{summary.tiers[20].targetCopies} 攻坚档</strong></td>
                 <td>{summary.tiers[20].count} 词</td>
                 <td>{summary.tiers[20].totalCopies} 遍</td>
-                <td>{summary.tiers[20].estimatedMinutes} 分钟</td>
+                <td>{summary.tiers[20].remainingMinutes} 分钟</td>
                 <td>{summary.tiers[20].completedWords}/{summary.tiers[20].count}</td>
               </tr>
               <tr>
-                <td><strong>×5 核心档</strong></td>
+                <td><strong>×{summary.tiers[5].targetCopies} 核心档</strong></td>
                 <td>{summary.tiers[5].count} 项</td>
                 <td>{summary.tiers[5].totalCopies} 遍</td>
-                <td>{summary.tiers[5].estimatedMinutes} 分钟</td>
+                <td>{summary.tiers[5].remainingMinutes} 分钟</td>
                 <td>{summary.tiers[5].completedWords}/{summary.tiers[5].count}</td>
               </tr>
               <tr>
-                <td>×1 过眼档</td>
+                <td>×{summary.tiers[1].targetCopies} 过眼档</td>
                 <td>{summary.tiers[1].count} 项</td>
                 <td>{summary.tiers[1].totalCopies} 遍</td>
-                <td>{summary.tiers[1].estimatedMinutes} 分钟</td>
+                <td>{summary.tiers[1].remainingMinutes} 分钟</td>
                 <td>{summary.tiers[1].completedWords}/{summary.tiers[1].count}</td>
               </tr>
               <tr>
-                <td>护手微休 + 听写抽测</td>
-                <td>3×5m + 15m</td>
+                <td>微休 + 听写/跟读</td>
+                <td>休 {summary.restMinutes}m + 测 {summary.dictationMinutes}m</td>
                 <td>闭环核验</td>
                 <td>{summary.restMinutes + summary.dictationMinutes} 分钟</td>
                 <td>—</td>
@@ -146,15 +182,15 @@ export function ScheduleModal({
           </table>
         </div>
 
-        {/* 推荐周末执行方案 */}
-        <div style={{ padding: '14px 16px', border: '1px solid var(--border-hairline)', backgroundColor: 'var(--bg-page)', borderRadius: 'var(--radius-sm)' }}>
-          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>推荐周末执行方案（防手酸、留存率最高）</div>
-          <div style={{ fontSize: 13, color: 'var(--ink-secondary)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {/* 推荐执行建议 */}
+        <div style={{ padding: '12px 14px', border: '1px solid var(--border-hairline)', backgroundColor: 'var(--bg-page)', borderRadius: 'var(--radius-sm)' }}>
+          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 6 }}>高效精简（8/3/1）最佳节奏</div>
+          <div style={{ fontSize: 13, color: 'var(--ink-secondary)', display: 'flex', flexDirection: 'column', gap: 5 }}>
             <div>
-              <strong>方案 A · 周末两日拆解（强烈推荐）</strong>：周六下午 <strong>90 分钟</strong>（全部 28 个 ×20 攻坚词 + 前半程 ×5 核心词 + 5 分钟休整）→ 周日上午 <strong>90 分钟</strong>（后半程 ×5 核心词 + 全部 ×1 过眼词 + 15 分钟纯听写闭环抽测）。
+              <strong>① 攻坚 28 词（×8 · ~24 分钟）</strong>：前 5 遍看音节和易错红线工整写，<strong>后 3 遍强制遮罩默写</strong>，比机械抄 20 遍记得更牢。
             </div>
             <div>
-              <strong>方案 B · 单日三段冲刺</strong>：3 个 <strong>55 分钟书写 + 5 分钟停笔微休</strong> 番茄块，最后 15 分钟切到「拼写自测」专扫攻坚词与错词本。
+              <strong>② 核心 115 项（×3 · ~38 分钟）</strong>：前 2 遍抄写，第 3 遍遮罩默写；写完直接切「课本跟读」连读巩固，再用「拼写自测」扫尾。
             </div>
           </div>
         </div>

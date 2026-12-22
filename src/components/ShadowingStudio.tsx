@@ -15,8 +15,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import type { AccentType, CopyTier, VocabEntry } from '../types/vocab';
-import { getEffectiveTier } from '../utils/budgetEngine';
+import type { AccentType, CopyTier, MultiplierPreset, VocabEntry } from '../types/vocab';
+import { getEffectiveTier, getTargetCopies, MULTIPLIER_PRESETS } from '../utils/budgetEngine';
 import {
   playTactileTick,
   playVoiceClipAsync,
@@ -31,6 +31,7 @@ type PhaseState = 'idle' | 'female' | 'pauseBetween' | 'male' | 'shadowGap';
 
 interface ShadowingStudioProps {
   entries: VocabEntry[];
+  multiplierPreset: MultiplierPreset;
   tierOverrides: Record<string, CopyTier>;
   progressById: Record<string, number>;
   mistakesById: Record<string, number>;
@@ -100,6 +101,7 @@ function renderShadowTerm(
 
 export function ShadowingStudio({
   entries,
+  multiplierPreset,
   tierOverrides,
   progressById,
   mistakesById,
@@ -113,13 +115,15 @@ export function ShadowingStudio({
   onChangeAccent,
   onToggleSetting,
 }: ShadowingStudioProps) {
+  const presetCounts = MULTIPLIER_PRESETS[multiplierPreset].counts;
   const completedCount = useMemo(
     () =>
       entries.filter((e) => {
         const t = getEffectiveTier(e, tierOverrides);
-        return t > 0 && (progressById[e.id] ?? 0) >= t;
+        const target = getTargetCopies(t, multiplierPreset);
+        return target > 0 && (progressById[e.id] ?? 0) >= target;
       }).length,
-    [entries, progressById, tierOverrides]
+    [entries, multiplierPreset, progressById, tierOverrides]
   );
 
   const [scope, setScope] = useState<ShadowScope>(() =>
@@ -153,14 +157,17 @@ export function ShadowingStudio({
     return active.filter((e) => {
       if (unitFilter !== 'all' && e.unit !== unitFilter) return false;
       const t = getEffectiveTier(e, tierOverrides);
-      if (scope === 'completed') return t > 0 && (progressById[e.id] ?? 0) >= t;
+      if (scope === 'completed') {
+        const target = getTargetCopies(t, multiplierPreset);
+        return target > 0 && (progressById[e.id] ?? 0) >= target;
+      }
       if (scope === 'tier20') return t === 20;
       if (scope === 'tier5') return t === 5;
       if (scope === 'tier1') return t === 1;
       if (scope === 'mistakes') return (mistakesById[e.id] ?? 0) > 0;
       return true;
     });
-  }, [entries, mistakesById, progressById, scope, tierOverrides, unitFilter]);
+  }, [entries, mistakesById, multiplierPreset, progressById, scope, tierOverrides, unitFilter]);
 
   const current = playlist[cursor] ?? null;
 
@@ -439,9 +446,9 @@ export function ShadowingStudio({
             {(
               [
                 { id: 'completed', label: `刚抄完 (${completedCount})` },
-                { id: 'tier20', label: '×20 攻坚' },
-                { id: 'tier5', label: '×5 核心' },
-                { id: 'tier1', label: '×1 过眼' },
+                { id: 'tier20', label: `×${presetCounts[20]} 攻坚` },
+                { id: 'tier5', label: `×${presetCounts[5]} 核心` },
+                { id: 'tier1', label: `×${presetCounts[1]} 过眼` },
                 { id: 'mistakes', label: `错词 (${Object.keys(mistakesById).length})` },
                 { id: 'all', label: '全词表' },
               ] as const

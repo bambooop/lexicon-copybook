@@ -1,9 +1,11 @@
 import { Plus, X } from 'lucide-react';
-import type { CopyTier, VocabEntry } from '../types/vocab';
+import type { CopyTier, MultiplierPreset, VocabEntry } from '../types/vocab';
+import { MULTIPLIER_PRESETS } from '../utils/budgetEngine';
 
 interface FilteredPoolModalProps {
   open: boolean;
   onClose: () => void;
+  multiplierPreset: MultiplierPreset;
   poolEntries: VocabEntry[];
   onRestoreEntry: (id: string, targetTier: CopyTier) => void;
 }
@@ -11,10 +13,12 @@ interface FilteredPoolModalProps {
 export function FilteredPoolModal({
   open,
   onClose,
+  multiplierPreset,
   poolEntries,
   onRestoreEntry,
 }: FilteredPoolModalProps) {
   if (!open) return null;
+  const presetCounts = MULTIPLIER_PRESETS[multiplierPreset].counts;
 
   return (
     <div className="modal-backdrop no-print" onClick={onClose}>
@@ -74,7 +78,7 @@ export function FilteredPoolModal({
                       onClick={() => onRestoreEntry(entry.id, t)}
                     >
                       <Plus size={11} />
-                      <span>×{t}</span>
+                      <span>×{presetCounts[t]}</span>
                     </button>
                   ))}
                 </div>

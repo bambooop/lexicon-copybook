@@ -14,11 +14,14 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { AccentType, CopyTier, SpeedPreset, VocabEntry } from '../types/vocab';
+import type { AccentType, CopyTier, MultiplierPreset, SpeedPreset, VocabEntry } from '../types/vocab';
 import {
   estimateEntryRemainingSeconds,
   estimateSingleCopySeconds,
   formatMinSec,
+  getBlindThreshold,
+  getTargetCopies,
+  MULTIPLIER_PRESETS,
 } from '../utils/budgetEngine';
 import {
   playTactileTick,
@@ -31,6 +34,7 @@ interface PaperDeskProps {
   entry: VocabEntry | null;
   nextEntry?: VocabEntry | null;
   tier: 20 | 5 | 1;
+  multiplierPreset: MultiplierPreset;
   doneCount: number;
   mistakeCount: number;
   indexInList: number;
@@ -130,6 +134,7 @@ export function PaperDesk({
   entry,
   nextEntry,
   tier,
+  multiplierPreset,
   doneCount,
   mistakeCount,
   indexInList,
@@ -189,35 +194,44 @@ export function PaperDesk({
     }
   }, [entry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const targetCopies = getTargetCopies(tier, multiplierPreset);
+  const blindThreshold = getBlindThreshold(tier, multiplierPreset);
+  const blindCount = Math.max(0, targetCopies - blindThreshold);
+  const batchStep = targetCopies >= 10 ? 5 : targetCopies >= 6 ? 3 : targetCopies;
+  const presetCounts = MULTIPLIER_PRESETS[multiplierPreset].counts;
+
   const singleCopySec = useMemo(
     () => (entry ? Math.max(2.6, estimateSingleCopySeconds(entry, speedPreset)) : 5),
     [entry, speedPreset]
   );
 
   const remainingSec = useMemo(
-    () => (entry ? estimateEntryRemainingSeconds(entry, tier, doneCount, speedPreset) : 0),
-    [entry, tier, doneCount, speedPreset]
+    () =>
+      entry
+        ? estimateEntryRemainingSeconds(entry, tier, doneCount, speedPreset, multiplierPreset)
+        : 0,
+    [entry, tier, doneCount, speedPreset, multiplierPreset]
   );
 
   // 判断当前是否进入「末段遮罩默写期」
-  const blindThreshold = tier === 20 ? 15 : tier === 5 ? 3 : 99;
-  const isInAutoBlindZone = blindLastFive && doneCount >= blindThreshold && doneCount < tier;
+  const isInAutoBlindZone =
+    blindLastFive && blindCount > 0 && doneCount >= blindThreshold && doneCount < targetCopies;
   const isWordMasked = (manualHide || isInAutoBlindZone) && !peeking;
 
   const stampAdvance = useCallback(
     (step: number) => {
       if (!entry) return;
       onEnsureTimerStarted();
-      const nextCount = Math.min(tier, doneCount + step);
+      const nextCount = Math.min(targetCopies, doneCount + step);
       onSetProgress(nextCount);
 
-      if (nextCount >= tier) {
+      if (nextCount >= targetCopies) {
         playTactileTick('complete', soundEnabled);
       } else {
         playTactileTick('stamp', soundEnabled);
       }
     },
-    [doneCount, entry, onEnsureTimerStarted, onSetProgress, soundEnabled, tier]
+    [doneCount, entry, onEnsureTimerStarted, onSetProgress, soundEnabled, targetCopies]
   );
 
   // 免动手自动节拍引擎：双手专心拿笔手写，屏幕自动匀速盖章、朗读并推进下一词
@@ -229,7 +243,7 @@ export function PaperDesk({
 
     onEnsureTimerStarted();
 
-    if (doneCount >= tier) {
+    if (doneCount >= targetCopies) {
       const nextTimer = window.setTimeout(() => {
         if (indexInList + 1 < totalInList) {
           onNext();
@@ -250,9 +264,9 @@ export function PaperDesk({
 
       if (elapsed >= durationMs) {
         window.clearInterval(interval);
-        const nextVal = Math.min(tier, doneCount + 1);
+        const nextVal = Math.min(targetCopies, doneCount + 1);
         onSetProgress(nextVal);
-        if (nextVal >= tier) {
+        if (nextVal >= targetCopies) {
           playTactileTick('complete', soundEnabled);
         } else {
           playTactileTick('stamp', soundEnabled);
@@ -280,11 +294,11 @@ export function PaperDesk({
     onSetProgress,
     singleCopySec,
     soundEnabled,
-    tier,
+    targetCopies,
     totalInList,
   ]);
 
-  // 键盘快捷键：Space (+1), Shift+Space (+5), R (朗读), H (遮罩), ←/→ (切词)
+  // 键盘快捷键：Space (+1), Shift+Space (批量), R (朗读), H (遮罩), ←/→ (切词)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!entry) return;
@@ -293,10 +307,10 @@ export function PaperDesk({
 
       if (e.code === 'Space') {
         e.preventDefault();
-        if (doneCount >= tier) {
+        if (doneCount >= targetCopies) {
           onNext();
         } else {
-          stampAdvance(e.shiftKey ? 5 : 1);
+          stampAdvance(e.shiftKey ? batchStep : 1);
         }
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
@@ -324,7 +338,7 @@ export function PaperDesk({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [accent, doneCount, entry, isInAutoBlindZone, onNext, onPrev, stampAdvance, tier]);
+  }, [accent, batchStep, doneCount, entry, isInAutoBlindZone, onNext, onPrev, stampAdvance, targetCopies]);
 
   if (!entry) {
     return (
@@ -350,32 +364,19 @@ export function PaperDesk({
   }
 
   const stageGuideText =
-    tier === 20
-      ? doneCount < 5
-        ? '阶段一（01–05）：看音节慢写，记住易错字母位置'
-        : doneCount < 10
-        ? '阶段二（06–10）：提速连写，边写边在心里默读读音'
-        : doneCount < 15
-        ? '阶段三（11–15）：尽量少抬头看屏，凭音节节奏连贯写'
-        : doneCount < 20
-        ? '阶段四（16–20 · 默写冲刺）：不看拼写，在纸上盲写定型'
-        : '本词 20 遍已圆满达成，可按空格直接进入下一词'
-      : tier === 5
-      ? doneCount < 3
-        ? '核心巩固（01–03）：规范抄写 3 遍建立词形记忆'
-        : doneCount < 5
-        ? '默写定型（04–05）：合眼/遮罩在纸上默写最后 2 遍'
-        : '本项 5 遍已完成'
-      : doneCount >= 1
-      ? '本项已过眼手写确认'
-      : '快速过眼：工整手写 1 遍确认拼写与释义无误即可';
+    doneCount >= targetCopies
+      ? `本项 ${targetCopies} 遍已圆满达成，按空格或点「下一词」继续`
+      : targetCopies === 1
+      ? '快速过眼：工整手写 1 遍确认拼写与释义无误即可'
+      : blindCount > 0 && doneCount >= blindThreshold
+      ? `末段默写冲刺（${String(blindThreshold + 1).padStart(2, '0')}–${String(targetCopies).padStart(2, '0')}）：脱稿盲写定型，把拼写锁进考场记忆`
+      : `规范手写期（01–${String(blindCount > 0 ? blindThreshold : targetCopies).padStart(2, '0')}）：看音节与易错红线工整书写，边写边跟读`;
 
   const handleTileClick = (targetNum: number) => {
     onEnsureTimerStarted();
-    // 若刚好点击当前已完成的那一格，允许减 1（误点撤回）
     const nextVal = targetNum === doneCount ? targetNum - 1 : targetNum;
     onSetProgress(nextVal);
-    playTactileTick(nextVal >= tier ? 'complete' : 'stamp', soundEnabled);
+    playTactileTick(nextVal >= targetCopies ? 'complete' : 'stamp', soundEnabled);
   };
 
   return (
@@ -427,15 +428,15 @@ export function PaperDesk({
             </button>
           )}
 
-          {tier >= 5 && (
+          {blindCount > 0 && (
             <button
               type="button"
               className={`micro-toggle ${blindLastFive ? 'active' : ''}`}
               onClick={() => onToggleSetting('blindLastFive')}
-              title={tier === 20 ? '最后 5 遍自动遮罩英文，强迫脱稿默写' : '最后 2 遍自动遮罩英文'}
+              title={`最后 ${blindCount} 遍自动遮罩英文，强迫脱稿默写`}
             >
               {blindLastFive ? <EyeOff size={12} /> : <Eye size={12} />}
-              <span>末段默写</span>
+              <span>末{blindCount}遍默写</span>
             </button>
           )}
 
@@ -448,7 +449,7 @@ export function PaperDesk({
             {soundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
           </button>
 
-          <div className="tier-override-group" title="动态调整此词抄写遍数并重算3小时预算">
+          <div className="tier-override-group" title="动态调整此词抄写档位并重算预算">
             {([20, 5, 1] as const).map((t) => (
               <button
                 key={t}
@@ -456,7 +457,7 @@ export function PaperDesk({
                 className={`tier-override-btn ${tier === t ? 'active' : ''}`}
                 onClick={() => onChangeTier(t)}
               >
-                ×{t}
+                ×{presetCounts[t]}
               </button>
             ))}
           </div>
@@ -479,7 +480,7 @@ export function PaperDesk({
               <div className="word-blind-hint">
                 <span>
                   {isInAutoBlindZone
-                    ? `进入最后 ${tier - doneCount} 遍默写定型——请先在纸上盲写，写完再核对`
+                    ? `进入最后 ${targetCopies - doneCount} 遍默写定型——请先在纸上盲写，写完再核对`
                     : '已手动遮罩拼写（按 H 恢复）'}
                 </span>
                 <button
@@ -612,7 +613,7 @@ export function PaperDesk({
                 免动手节拍运行中 · 约 <strong>{singleCopySec.toFixed(1)} 秒 / 遍</strong>（双手专心在本子上写即可）
               </span>
               <span>
-                第 {Math.min(tier, doneCount + 1)} / {tier} 遍
+                第 {Math.min(targetCopies, doneCount + 1)} / {targetCopies} 遍
               </span>
             </div>
             <div className="autopace-track">
@@ -621,19 +622,23 @@ export function PaperDesk({
           </div>
         )}
 
-        {/* Tactile Ink-Stamp Repetition Matrix */}
+        {/* Tactile Ink-Stamp Repetition Matrix (Dynamic for 20 / 8 / 6 / 5 / 3 / 2 / 1) */}
         <div className="tally-section">
           <div className="tally-stage-guide">
             <span className="stage-phase-label">{stageGuideText}</span>
-            <span>直接点任意编号可快速跳至该遍（例如写满 5 遍直点 05）</span>
+            <span>直接点任意编号可快速跳至该遍</span>
           </div>
 
-          {tier === 20 && (
-            <div className="tally-grid-20" role="group" aria-label="20遍抄写盖章格">
-              {Array.from({ length: 20 }, (_, i) => {
+          {targetCopies > 1 ? (
+            <div
+              className={`tally-grid-dynamic cols-${targetCopies >= 10 ? 10 : targetCopies}`}
+              role="group"
+              aria-label={`${targetCopies}遍抄写盖章格`}
+            >
+              {Array.from({ length: targetCopies }, (_, i) => {
                 const num = i + 1;
                 const stamped = num <= doneCount;
-                const isBlindSlot = blindLastFive && num > 15;
+                const isBlindSlot = blindLastFive && blindCount > 0 && num > blindThreshold;
                 return (
                   <button
                     key={num}
@@ -648,31 +653,7 @@ export function PaperDesk({
                 );
               })}
             </div>
-          )}
-
-          {tier === 5 && (
-            <div className="tally-grid-5" role="group" aria-label="5遍抄写盖章格">
-              {Array.from({ length: 5 }, (_, i) => {
-                const num = i + 1;
-                const stamped = num <= doneCount;
-                const isBlindSlot = blindLastFive && num > 3;
-                return (
-                  <button
-                    key={num}
-                    type="button"
-                    className={`tally-cell ${stamped ? 'stamped' : ''} ${isBlindSlot ? 'blind-zone' : ''}`}
-                    onClick={() => handleTileClick(num)}
-                    aria-label={`标记已抄第 ${num} 遍`}
-                  >
-                    <span>0{num}</span>
-                    {isBlindSlot && !stamped && <span className="tally-cell-sub">默写</span>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {tier === 1 && (
+          ) : (
             <div>
               <button
                 type="button"
@@ -690,9 +671,9 @@ export function PaperDesk({
       {/* Bottom Ergonomic Control Strip (Fixed Thumb Bar on Mobile) */}
       <div className="plate-footer">
         <div className="plate-status-text">
-          按 <strong>Space</strong> 记 +1 遍 · <strong>Shift+Space</strong> 记 +5 遍 · 已抄{' '}
+          按 <strong>Space</strong> 记 +1 遍 · 已抄{' '}
           <strong>
-            {doneCount} / {tier}
+            {doneCount} / {targetCopies}
           </strong>{' '}
           遍 · 本词预计剩余 <strong>{formatMinSec(remainingSec)}</strong>
         </div>
@@ -709,7 +690,7 @@ export function PaperDesk({
             <span>上一词</span>
           </button>
 
-          {doneCount > 0 && doneCount < tier && (
+          {doneCount > 0 && doneCount < targetCopies && (
             <button
               type="button"
               className="btn-outline"
@@ -720,7 +701,7 @@ export function PaperDesk({
             </button>
           )}
 
-          {doneCount < tier ? (
+          {doneCount < targetCopies ? (
             <>
               <button
                 type="button"
@@ -730,15 +711,21 @@ export function PaperDesk({
                 <span>+1 遍</span>
               </button>
 
-              {tier >= 5 && (
+              {targetCopies >= 2 && (
                 <button
                   type="button"
                   className="btn-outline"
-                  onClick={() => stampAdvance(5)}
-                  title="本子上一行写完 5 遍后一键连盖 5 格"
+                  onClick={() => stampAdvance(batchStep)}
+                  title={
+                    batchStep >= targetCopies
+                      ? `一键标记写完 ${targetCopies} 遍`
+                      : `一键连盖 ${batchStep} 格`
+                  }
                 >
                   <CheckCheck size={15} />
-                  <span>{tier === 5 ? '写完 5 遍' : '+5 遍'}</span>
+                  <span>
+                    {batchStep >= targetCopies ? `写完 ${targetCopies} 遍` : `+${batchStep} 遍`}
+                  </span>
                 </button>
               )}
             </>
@@ -749,7 +736,7 @@ export function PaperDesk({
             </button>
           )}
 
-          {doneCount < tier && (
+          {doneCount < targetCopies && (
             <button
               type="button"
               className="btn-solid"

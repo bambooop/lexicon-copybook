@@ -3,6 +3,7 @@ export type EntryKind = 'word' | 'phrase';
 export type ThemeMode = 'paper' | 'nocturne' | 'bauhaus';
 export type AppView = 'paper' | 'table' | 'shadowing' | 'dictation' | 'print';
 export type SpeedPreset = 'slow' | 'standard' | 'fast';
+export type MultiplierPreset = 'efficient' | 'sprint' | 'express' | 'standard';
 export type AccentType = 'en-GB' | 'en-US';
 export type VoiceGender = 'female' | 'male';
 
@@ -27,6 +28,7 @@ export interface VocabEntry {
 export interface StudyState {
   theme: ThemeMode;
   speedPreset: SpeedPreset;
+  multiplierPreset: MultiplierPreset;
   accent: AccentType;
   soundEnabled: boolean;
   showSyllables: boolean;

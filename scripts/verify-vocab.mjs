@@ -26,17 +26,14 @@ for (const e of VOCAB_ENTRIES) {
   }
 }
 
-const summary = computeBudgetSummary(VOCAB_ENTRIES, {}, {}, 'standard');
+const summary = computeBudgetSummary(VOCAB_ENTRIES, {}, {}, 'standard', 'standard');
+const efficientSummary = computeBudgetSummary(VOCAB_ENTRIES, {}, {}, 'standard', 'efficient');
 
 console.log('=== LEXICON Unit 1–7 Dataset Audit ===');
 console.log(`Total entries (incl. filtered pool): ${VOCAB_ENTRIES.length}`);
 console.log(`Active curated entries: ${summary.totalActiveWords} (Filtered pool: ${summary.filteredCount})`);
-console.log(`  ×20 攻坚: ${summary.tiers[20].count} 项 (${summary.tiers[20].totalCopies} 遍) -> ${summary.tiers[20].estimatedMinutes} 分钟`);
-console.log(`  ×5  核心: ${summary.tiers[5].count} 项 (${summary.tiers[5].totalCopies} 遍) -> ${summary.tiers[5].estimatedMinutes} 分钟`);
-console.log(`  ×1  过眼: ${summary.tiers[1].count} 项 (${summary.tiers[1].totalCopies} 遍) -> ${summary.tiers[1].estimatedMinutes} 分钟`);
-console.log(`  纯手写合计: ${summary.activeWritingMinutes} 分钟 (${summary.totalCopies} 遍)`);
-console.log(`  微休 + 抽测: ${summary.restMinutes} + ${summary.dictationMinutes} = ${summary.restMinutes + summary.dictationMinutes} 分钟`);
-console.log(`  总计预算: ${summary.grandTotalMinutes} 分钟 (目标: 180 分钟)`);
+console.log(`  [深度 20/5/1] 纯手写 ${summary.activeWritingMinutes}m (${summary.totalCopies} 遍) + 微休抽测 ${summary.restMinutes + summary.dictationMinutes}m = ${summary.grandTotalMinutes} 分钟`);
+console.log(`  [高效  8/3/1] 攻坚×8:${efficientSummary.tiers[20].estimatedMinutes}m + 核心×3:${efficientSummary.tiers[5].estimatedMinutes}m + 过眼×1:${efficientSummary.tiers[1].estimatedMinutes}m = 纯手写 ${efficientSummary.activeWritingMinutes}m (${efficientSummary.totalCopies} 遍)`);
 
 // Per-unit breakdown
 console.log('\n=== Per-Unit Distribution ===');

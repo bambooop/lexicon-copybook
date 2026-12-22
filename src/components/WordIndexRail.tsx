@@ -6,7 +6,7 @@ export type KindFilter = 'all' | EntryKind;
 
 interface WordIndexRailProps {
   entries: VocabEntry[];
-  activeTier: 20 | 5 | 1;
+  targetCopies: number;
   selectedId: string | null;
   onSelect: (id: string) => void;
   progressById: Record<string, number>;
@@ -27,7 +27,7 @@ interface WordIndexRailProps {
 
 export function WordIndexRail({
   entries,
-  activeTier,
+  targetCopies,
   selectedId,
   onSelect,
   progressById,
@@ -145,11 +145,11 @@ export function WordIndexRail({
           </div>
         ) : (
           entries.map((entry) => {
-            const done = Math.min(activeTier, progressById[entry.id] ?? 0);
-            const isCompleted = done >= activeTier;
+            const done = Math.min(targetCopies, progressById[entry.id] ?? 0);
+            const isCompleted = done >= targetCopies;
             const isSelected = entry.id === selectedId;
             const hasMistake = (mistakesById[entry.id] ?? 0) > 0;
-            const pad = activeTier >= 10 ? 2 : 1;
+            const pad = targetCopies >= 10 ? 2 : 1;
 
             return (
               <button
@@ -169,7 +169,7 @@ export function WordIndexRail({
                   </div>
                 </div>
                 <span className="rail-progress">
-                  {String(done).padStart(pad, '0')}/{String(activeTier).padStart(pad, '0')}
+                  {String(done).padStart(pad, '0')}/{String(targetCopies).padStart(pad, '0')}
                 </span>
               </button>
             );

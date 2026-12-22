@@ -3,6 +3,7 @@ import type {
   AccentType,
   AppView,
   CopyTier,
+  MultiplierPreset,
   SpeedPreset,
   StudyState,
   ThemeMode,
@@ -13,6 +14,7 @@ const STORAGE_KEY = 'lexicon_u1_u7_copybook_v1';
 const DEFAULT_STATE: StudyState = {
   theme: 'paper', // 风格 A：瑞士纸本印刷风默认
   speedPreset: 'standard',
+  multiplierPreset: 'efficient', // 高效精简 8 / 3 / 1 默认
   accent: 'en-GB',
   soundEnabled: true,
   showSyllables: true,
@@ -31,6 +33,7 @@ const DEFAULT_STATE: StudyState = {
 
 const VALID_VIEWS: AppView[] = ['paper', 'table', 'shadowing', 'dictation', 'print'];
 const VALID_TIERS: Array<20 | 5 | 1> = [20, 5, 1];
+const VALID_MULTIPLIERS: MultiplierPreset[] = ['efficient', 'sprint', 'express', 'standard'];
 
 function loadInitialState(): StudyState {
   if (typeof window === 'undefined') return DEFAULT_STATE;
@@ -46,10 +49,15 @@ function loadInitialState(): StudyState {
       parsed.lastTier && VALID_TIERS.includes(parsed.lastTier)
         ? parsed.lastTier
         : DEFAULT_STATE.lastTier;
+    const safeMultiplier =
+      parsed.multiplierPreset && VALID_MULTIPLIERS.includes(parsed.multiplierPreset)
+        ? parsed.multiplierPreset
+        : DEFAULT_STATE.multiplierPreset;
 
     return {
       ...DEFAULT_STATE,
       ...parsed,
+      multiplierPreset: safeMultiplier,
       lastView: safeView,
       lastTier: safeTier,
       progressById: { ...DEFAULT_STATE.progressById, ...(parsed.progressById || {}) },
@@ -95,6 +103,10 @@ export function useStudyStore() {
 
   const setSpeedPreset = useCallback((speedPreset: SpeedPreset) => {
     setState((prev) => ({ ...prev, speedPreset }));
+  }, []);
+
+  const setMultiplierPreset = useCallback((multiplierPreset: MultiplierPreset) => {
+    setState((prev) => ({ ...prev, multiplierPreset }));
   }, []);
 
   const setAccent = useCallback((accent: AccentType) => {
@@ -242,6 +254,7 @@ export function useStudyStore() {
     state,
     setTheme,
     setSpeedPreset,
+    setMultiplierPreset,
     setAccent,
     setLastView,
     setLastTier,

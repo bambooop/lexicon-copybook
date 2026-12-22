@@ -1,12 +1,17 @@
-import { CalendarClock, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
-import type { AppView, CopyTier, ThemeMode } from '../types/vocab';
-import { formatClock, TOTAL_BUDGET_MINUTES, type BudgetSummary } from '../utils/budgetEngine';
+import { CalendarClock, Moon, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import type { AppView, CopyTier, MultiplierPreset, ThemeMode } from '../types/vocab';
+import {
+  formatClock,
+  MULTIPLIER_PRESETS,
+  type BudgetSummary,
+} from '../utils/budgetEngine';
 
 interface HeaderBarProps {
   activeView: AppView;
   onChangeView: (view: AppView) => void;
   activeTier: 20 | 5 | 1;
   onChangeTier: (tier: 20 | 5 | 1) => void;
+  multiplierPreset: MultiplierPreset;
   theme: ThemeMode;
   onChangeTheme: (theme: ThemeMode) => void;
   summary: BudgetSummary;
@@ -14,14 +19,15 @@ interface HeaderBarProps {
   timerRunning: boolean;
   onToggleTimer: () => void;
   onOpenSchedule: () => void;
+  onOpenSleepAudio: () => void;
   onOpenReset: () => void;
   onOpenMobileRail: () => void;
 }
 
-const TIER_META: Array<{ tier: 20 | 5 | 1; label: string }> = [
-  { tier: 20, label: '×20 攻坚' },
-  { tier: 5, label: '×5 核心' },
-  { tier: 1, label: '×1 过眼' },
+const TIER_ROLES: Array<{ tier: 20 | 5 | 1; role: string }> = [
+  { tier: 20, role: '攻坚' },
+  { tier: 5, role: '核心' },
+  { tier: 1, role: '过眼' },
 ];
 
 export function HeaderBar({
@@ -29,6 +35,7 @@ export function HeaderBar({
   onChangeView,
   activeTier,
   onChangeTier,
+  multiplierPreset,
   theme,
   onChangeTheme,
   summary,
@@ -36,11 +43,13 @@ export function HeaderBar({
   timerRunning,
   onToggleTimer,
   onOpenSchedule,
+  onOpenSleepAudio,
   onOpenReset,
   onOpenMobileRail,
 }: HeaderBarProps) {
-  const budgetSeconds = TOTAL_BUDGET_MINUTES * 60;
+  const budgetSeconds = summary.grandTotalMinutes * 60;
   const remainingSeconds = Math.max(0, budgetSeconds - elapsedSeconds);
+  const presetCfg = MULTIPLIER_PRESETS[multiplierPreset];
 
   const handleTierClick = (tier: CopyTier) => {
     if (tier === 20 || tier === 5 || tier === 1) {
@@ -74,7 +83,7 @@ export function HeaderBar({
       </div>
 
       <nav className="header-tiers" aria-label="抄写档位切换">
-        {TIER_META.map(({ tier, label }) => {
+        {TIER_ROLES.map(({ tier, role }) => {
           const info = summary.tiers[tier];
           const isActive = (activeView === 'paper' || activeView === 'table') && activeTier === tier;
           return (
@@ -84,7 +93,9 @@ export function HeaderBar({
               className={`tier-tab ${isActive ? 'active' : ''}`}
               onClick={() => handleTierClick(tier)}
             >
-              <span>{label}</span>
+              <span>
+                ×{info.targetCopies} {role}
+              </span>
               <span className="tier-tab-count">
                 {info.completedWords}/{info.count}
               </span>
@@ -99,22 +110,32 @@ export function HeaderBar({
             type="button"
             className={`timer-pill ${timerRunning ? 'running' : ''}`}
             onClick={onToggleTimer}
-            title={timerRunning ? '点击暂停3小时倒计时' : '点击开始3小时倒计时'}
+            title={timerRunning ? '点击暂停倒计时' : '点击开始倒计时'}
           >
             <span className="timer-dot" />
             {timerRunning ? <Pause size={12} strokeWidth={2} /> : <Play size={12} strokeWidth={2} />}
             <span>{formatClock(remainingSeconds)}</span>
-            <span className="timer-budget-total">/ 03:00:00</span>
+            <span className="timer-budget-total">/ {formatClock(budgetSeconds)}</span>
+          </button>
+
+          <button
+            type="button"
+            className="micro-toggle active"
+            onClick={onOpenSchedule}
+            title="点击切换抄写倍率（8/3/1 · 6/2/1 · 3/1/1 · 20/5/1）与查看排期"
+          >
+            <CalendarClock size={13} strokeWidth={1.6} />
+            <span>{presetCfg.shortLabel}</span>
           </button>
 
           <button
             type="button"
             className="micro-toggle"
-            onClick={onOpenSchedule}
-            title="查看3小时预算与周末排期"
+            onClick={onOpenSleepAudio}
+            title="打开睡前磨耳 MP3 音频包（支持睡眠定时与离线下载）"
           >
-            <CalendarClock size={14} strokeWidth={1.6} />
-            <span>排期</span>
+            <Moon size={13} strokeWidth={1.7} />
+            <span>睡前音频</span>
           </button>
 
           <button
