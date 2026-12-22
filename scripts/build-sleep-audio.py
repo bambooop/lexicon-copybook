@@ -25,18 +25,16 @@ TMP_DIR = Path("/data/user/0/com.agy/files/.gemini/antigravity-app/brain/0b873c9
 ZH_DIR = TMP_DIR / "zh"
 OUT_DIR = ROOT / "public" / "sleep-audio"
 
-ZH_VOICE = "zh-CN-XiaoxiaoNeural"
+ZH_VOICE = "zh-CN-YunxiNeural"
 
 
 def clean_zh_meaning(meaning: str) -> str:
-    # 去掉括号内冗余语法标注，保留简洁顺耳的中文释义
+    # 去掉括号内冗余语法标注，用自然顿号连接，听感柔和连贯不生硬
     t = re.sub(r"（[^）]*）|\([^)]*\)", "", meaning)
-    t = t.replace("……", "某物").replace("...", "某物")
-    t = re.sub(r"[；;]", "，", t)
-    t = re.sub(r"，+", "，", t).strip("， ")
-    # 最多取前 2 个核心义项，听感干净利落不啰嗦
-    parts = [p.strip() for p in t.split("，") if p.strip()]
-    return "，".join(parts[:2]) if parts else meaning
+    t = t.replace("……", "某事").replace("...", "某事")
+    t = re.sub(r"[；;，,]+", "、", t).strip("、 ")
+    parts = [p.strip() for p in t.split("、") if p.strip()]
+    return "、".join(parts[:2]) if parts else meaning
 
 
 def load_active_entries():
@@ -66,11 +64,21 @@ async def synth_zh(sem: asyncio.Semaphore, clip_id: str, text: str):
     async with sem:
         for attempt in range(4):
             try:
-                comm = edge_tts.Communicate(text, voice=ZH_VOICE, rate="-12%", pitch="-2Hz")
+                # 保持原音色零变调 (+0Hz)，自然柔和语速 (-3%)，彻底告别机械拉扯感
+                comm = edge_tts.Communicate(text, voice=ZH_VOICE, rate="-3%", pitch="+0Hz")
                 tmp = out_path.with_suffix(".tmp")
                 await comm.save(str(tmp))
                 if tmp.exists() and tmp.stat().st_size > 1200:
-                    tmp.replace(out_path)
+                    # 轻微降 2dB 并做 20ms 柔和淡入淡出，与英文过渡自然不突兀
+                    subprocess.check_call(
+                        [
+                            "ffmpeg", "-v", "error", "-y", "-i", str(tmp),
+                            "-af", "volume=-2dB,afade=t=in:d=0.02",
+                            "-c:a", "libmp3lame", "-b:a", "48k", "-ar", "24000", "-ac", "1",
+                            str(out_path),
+                        ]
+                    )
+                    tmp.unlink(missing_ok=True)
                     return True
             except Exception as exc:
                 if attempt == 3:
@@ -113,17 +121,18 @@ def build_album(filename: str, title: str, intro_id: str, items: list, sil_short
                 add(sil_short)
 
         uk_f = AUDIO_DIR / "uk-f" / f"{item['id']}.mp3"
-        zh_m = ZH_DIR / f"{item['id']}.mp3"
         uk_m = AUDIO_DIR / "uk-m" / f"{item['id']}.mp3"
+        zh_m = ZH_DIR / f"{item['id']}.mp3"
 
+        # 顺耳课本睡前流：清亮英音女声① -> 沉稳英音男声② -> 轻柔有声书中文报义 -> 1.35s 舒缓留白
         if uk_f.exists():
             add(uk_f)
             add(sil_short)
-        if zh_m.exists():
-            add(zh_m)
-            add(sil_short)
         if uk_m.exists():
             add(uk_m)
+            add(sil_short)
+        if zh_m.exists():
+            add(zh_m)
             add(sil_long)
 
     outro_path = ZH_DIR / "outro_sleep.mp3"

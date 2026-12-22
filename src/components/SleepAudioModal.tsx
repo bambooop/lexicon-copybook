@@ -18,9 +18,9 @@ const SLEEP_ALBUMS: SleepAlbum[] = [
     file: './sleep-audio/01_sleep_tier20_28words.mp3',
     downloadName: '01_睡前攻坚28词_Unit1-7.mp3',
     title: '01 · 攻坚 28 词（睡前单曲循环版）',
-    subtitle: '英音女声领读 → 温柔中文报义 → 沉稳男声异调二读',
+    subtitle: '英音女声① → 英音男声② → 柔和有声书中文报义',
     count: 28,
-    estDuration: '04:26 · 2.0 MB',
+    estDuration: '04:30 · 2.1 MB',
   },
   {
     id: 'tier5',
@@ -29,7 +29,7 @@ const SLEEP_ALBUMS: SleepAlbum[] = [
     title: '02 · 核心 115 词与短语（睡前磨耳版）',
     subtitle: '覆盖 Unit 1–7 全部核心高频词与必考固定搭配',
     count: 115,
-    estDuration: '16:54 · 7.7 MB',
+    estDuration: '17:09 · 7.9 MB',
   },
   {
     id: 'tier1',
@@ -38,7 +38,7 @@ const SLEEP_ALBUMS: SleepAlbum[] = [
     title: '03 · 过眼 150 项（已抄巩固回顾版）',
     subtitle: '温和复习已经手写过的 150 项基础与拓展词',
     count: 150,
-    estDuration: '21:17 · 9.8 MB',
+    estDuration: '21:41 · 9.9 MB',
   },
   {
     id: 'all',
@@ -47,7 +47,7 @@ const SLEEP_ALBUMS: SleepAlbum[] = [
     title: '00 · Unit 1–7 全量 293 项完整合集',
     subtitle: '按攻坚 → 核心 → 过眼编排，配合睡眠定时闭眼听完',
     count: 293,
-    estDuration: '42:09 · 19.3 MB',
+    estDuration: '42:54 · 19.6 MB',
   },
 ];
 
@@ -166,7 +166,7 @@ export function SleepAudioModal({ open, onClose }: SleepAudioModalProps) {
                 <div>
                   <div className="modal-title">睡前磨耳 MP3 音频包</div>
                   <div style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>
-                    柔和母带处理（女声英音 → 温柔中文报义 → 沉稳男声二读）· 支持锁屏听或下载离线 MP3
+                    柔和母带处理（英音女声① → 英音男声② → 有声书中文伴读）· 支持锁屏听或下载离线 MP3
                   </div>
                 </div>
               </div>
