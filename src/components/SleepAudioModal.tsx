@@ -20,7 +20,7 @@ const SLEEP_ALBUMS: SleepAlbum[] = [
     title: '01 · 攻坚 28 词（睡前单曲循环版）',
     subtitle: '英音女声领读 → 温柔中文报义 → 沉稳男声异调二读',
     count: 28,
-    estDuration: '04:26 · 1.3 MB',
+    estDuration: '04:26 · 2.0 MB',
   },
   {
     id: 'tier5',
@@ -29,7 +29,7 @@ const SLEEP_ALBUMS: SleepAlbum[] = [
     title: '02 · 核心 115 词与短语（睡前磨耳版）',
     subtitle: '覆盖 Unit 1–7 全部核心高频词与必考固定搭配',
     count: 115,
-    estDuration: '16:54 · 4.8 MB',
+    estDuration: '16:54 · 7.7 MB',
   },
   {
     id: 'tier1',
@@ -38,7 +38,7 @@ const SLEEP_ALBUMS: SleepAlbum[] = [
     title: '03 · 过眼 150 项（已抄巩固回顾版）',
     subtitle: '温和复习已经手写过的 150 项基础与拓展词',
     count: 150,
-    estDuration: '21:17 · 6.1 MB',
+    estDuration: '21:17 · 9.8 MB',
   },
   {
     id: 'all',
@@ -47,7 +47,7 @@ const SLEEP_ALBUMS: SleepAlbum[] = [
     title: '00 · Unit 1–7 全量 293 项完整合集',
     subtitle: '按攻坚 → 核心 → 过眼编排，配合睡眠定时闭眼听完',
     count: 293,
-    estDuration: '42:09 · 12.1 MB',
+    estDuration: '42:09 · 19.3 MB',
   },
 ];
 

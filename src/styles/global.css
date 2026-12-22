@@ -2008,6 +2008,11 @@ button:disabled {
   background-color: var(--accent-primary-soft);
 }
 
+.sleep-album-row .unit-tag {
+  width: auto;
+  padding: 0 6px;
+}
+
 .sleep-album-main {
   flex: 1;
   min-width: 0;
